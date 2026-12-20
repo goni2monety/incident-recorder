@@ -16,6 +16,9 @@ extern int ADC_ReadLight(uint32_t *raw, uint32_t *mv);
 #define IMU_PERIOD_US   25000U   /* 40 Гц: при 5 мс задача (≈16 мс) не вкладається, див. S1 у звіті */
 #define LIGHT_PERIOD_US 100000U
 #define BARO_PERIOD_US  1000000U
+#ifndef FW_GIT
+#define FW_GIT "unknown"
+#endif
 #define PROBE_EVT_ON()  (GPIOB->BSRR = GPIO_PIN_14)
 #define PROBE_EVT_OFF() (GPIOB->BSRR = (uint32_t)GPIO_PIN_14 << 16)
 #define PROBE_BUSY(x)   (GPIOB->BSRR = (x) ? GPIO_PIN_15 : ((uint32_t)GPIO_PIN_15 << 16))
@@ -26,6 +29,26 @@ static uint32_t perf_us(void)
   uint32_t ms, val;
   do { ms = HAL_GetTick(); val = SysTick->VAL; } while (ms != HAL_GetTick());
   return ms * 1000U + (SysTick->LOAD - val) / ((SysTick->LOAD + 1U) / 1000U);
+}
+
+/* ---- запас стека: фарбування області між купою і стеком ----------------- */
+extern uint32_t _estack;
+extern void *_sbrk(int incr);
+static uint32_t *paint_lo;
+static void stack_paint(void)
+{
+  uint32_t *p = (uint32_t *)(((uint32_t)_sbrk(0) + 64U) & ~3U);
+  uint32_t *sp = (uint32_t *)__get_MSP() - 16;
+  paint_lo = p;
+  while (p < sp) { *p++ = 0xA5A5A5A5U; }
+}
+static void stack_report(void)
+{
+  uint32_t *p = paint_lo;
+  while (*p == 0xA5A5A5A5U) { p++; }
+  printf("STACK used_bytes=%lu free_bytes=%lu heap_end=0x%08lx stack_top=0x%08lx\r\n",
+         (unsigned long)((uint32_t)&_estack - (uint32_t)p), (unsigned long)((uint32_t)p - (uint32_t)paint_lo),
+         (unsigned long)(uint32_t)_sbrk(0), (unsigned long)(uint32_t)&_estack);
 }
 
 /* ---- стан ---------------------------------------------------------------- */
@@ -94,7 +117,9 @@ static void sd_write_block(void)
 /* ---- задачі -------------------------------------------------------------- */
 static void imu_task(void)
 {
+  static uint8_t first = 1U;
   mpu6050_raw_t a, g;
+  if (first != 0U) { first = 0U; printf("BOOT first_imu_ms=%lu\r\n", (unsigned long)HAL_GetTick()); }
   if (mpu6050_read_accel(&bus, MPU6050_ADDR, &a) == BUS_OK) { last_mag = mpu6050_magnitude_mg(&a); }
   (void)mpu6050_read_gyro(&bus, MPU6050_ADDR, &g);
   if (armed && (det_impact(last_mag, 3000U) || det_rotation(g.x, g.y, g.z, 300U)))
@@ -122,6 +147,21 @@ static void print_stat(const perf_stat_t *s)
          (unsigned long)s->max);
 }
 
+/* відмова пристрою: звернення до адреси, на якій нікого немає (NACK) */
+static void fault_test(void)
+{
+  uint8_t reg = 0x75U, v = 0U; uint32_t i, t0, d, mx = 0U, mn = 0xFFFFFFFFU; int rc = 0;
+  for (i = 0U; i < 10U; i++)
+  {
+    t0 = perf_us(); rc = bus.xfer(bus.ctx, 0x50U, &reg, 1U, &v, 1U); d = perf_us() - t0;
+    if (d > mx) { mx = d; }
+    if (d < mn) { mn = d; }
+  }
+  printf("FAULT i2c addr=0x50 n=10 rc=%d min_us=%lu max_us=%lu\r\n", rc, (unsigned long)mn, (unsigned long)mx);
+  t0 = perf_us(); rc = bus.xfer(bus.ctx, MPU6050_ADDR, &reg, 1U, &v, 1U); d = perf_us() - t0;
+  printf("FAULT recovery mpu6050 rc=%d who_am_i=0x%02x t_us=%lu\r\n", rc, v, (unsigned long)d);
+}
+
 static void bench_start_run(uint8_t n, uint32_t sec);
 static void bench_report(uint32_t total_us)
 {
@@ -134,8 +174,10 @@ static void bench_report(uint32_t total_us)
   printf("HIST imu_lateness_us:");
   for (i = 0U; i < PERF_BINS; i++) { printf(" %lu", (unsigned long)st_late.hist[i]); }
   printf("\r\n");
+  stack_report();
   bench = 0U; long_on = 0U; evt_gen = 0U;
   if (auto_next != 0U && auto_next < 3U) { auto_next++; bench_start_run(auto_next, 12U); }
+  else if (auto_next == 3U) { auto_next = 0U; fault_test(); }
   else { auto_next = 0U; }
 }
 
@@ -186,6 +228,8 @@ void superloop_run(void)
   uint32_t imu_next = perf_us() + IMU_PERIOD_US, light_next = perf_us() + LIGHT_PERIOD_US;
   uint32_t baro_next = perf_us() + BARO_PERIOD_US, t, t0, d, now;
   superloop_init();
+  stack_paint();
+  printf("FW %s\r\n", FW_GIT);
   printf("AUTO: S1 6 с, S2 і S3 по 12 с; далі CLI: bench 1|2|3, arm, disarm\r\n");
   bench_start_run(1U, 6U);
   for (;;)

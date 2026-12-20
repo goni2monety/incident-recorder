@@ -39,7 +39,7 @@ static uint32_t last_mag = 1000;
 
 /* bench: 0 — вимкнено, 1..3 — сценарій */
 static uint8_t bench;
-static uint32_t bench_end, bench_start, next_long, next_evt, rnd = 12345U;
+static uint32_t bench_end, bench_start, next_long, rnd = 12345U;
 static uint32_t long_runs;
 static uint8_t long_on;
 static uint8_t auto_next = 1U;      /* після старту автоматично S1, S2, S3 по черзі */
@@ -57,14 +57,17 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *h)
   if (h == &huart1) { rx_overruns++; (void)HAL_UART_Receive_IT(&huart1, &rx_b, 1U); }
 }
 
-/* ---- «подія»: переривання SysTick (1 мс) фіксує момент і піднімає проб PB14 ---- */
-static volatile uint32_t evt_due;
-static volatile uint8_t evt_armed;
+/* ---- «подія»: генерується в переривання SysTick (1 мс) незалежно від головного циклу.
+ * Моделює зовнішній сигнал у довільний момент: ISR фіксує час і піднімає проб PB14. */
+static volatile uint32_t evt_due, evt_lost;
+static volatile uint8_t evt_gen;               /* 1 — генерувати події (S2, S3) */
 void superloop_tick_hook(void)
 {
-  if (evt_armed != 0U && (int32_t)(perf_us() - evt_due) >= 0)
+  if (evt_gen != 0U && (int32_t)(perf_us() - evt_due) >= 0)
   {
-    evt_armed = 0U;
+    rnd = rnd * 1103515245U + 12345U;
+    evt_due = perf_us() + 100000U + ((rnd >> 16) % 300000U);     /* кожні 100…400 мс */
+    if (evt_pending != 0U) { evt_lost++; return; }               /* попередня ще не оброблена */
     evt_t = perf_us();
     PROBE_EVT_ON();
     evt_pending = 1U;
@@ -123,15 +126,15 @@ static void bench_start_run(uint8_t n, uint32_t sec);
 static void bench_report(uint32_t total_us)
 {
   uint32_t i;
-  printf("BENCH S%u done: window_us=%lu load_pct=%lu imu_missed=%lu long_runs=%lu rx_overruns=%lu\r\n",
+  printf("BENCH S%u done: window_us=%lu load_pct=%lu imu_missed=%lu long_runs=%lu rx_overruns=%lu evt_lost=%lu\r\n",
          bench, (unsigned long)total_us, (unsigned long)((uint64_t)busy_us * 100U / total_us),
-         (unsigned long)imu_missed, (unsigned long)long_runs, (unsigned long)rx_overruns);
+         (unsigned long)imu_missed, (unsigned long)long_runs, (unsigned long)rx_overruns, (unsigned long)evt_lost);
   print_stat(&st_imu); print_stat(&st_baro); print_stat(&st_light); print_stat(&st_cli);
   print_stat(&st_long); print_stat(&st_loop); print_stat(&st_late); print_stat(&st_evt);
   printf("HIST imu_lateness_us:");
   for (i = 0U; i < PERF_BINS; i++) { printf(" %lu", (unsigned long)st_late.hist[i]); }
   printf("\r\n");
-  bench = 0U; long_on = 0U;
+  bench = 0U; long_on = 0U; evt_gen = 0U;
   if (auto_next != 0U && auto_next < 3U) { auto_next++; bench_start_run(auto_next, 12U); }
   else { auto_next = 0U; }
 }
@@ -146,7 +149,7 @@ static void bench_start_run(uint8_t n, uint32_t sec)
   bench_start = perf_us(); bench_end = bench_start + sec * 1000000U;
   long_on = (n >= 2U);
   next_long = bench_start + 1000000U;
-  next_evt = bench_start + 300000U;
+  evt_due = bench_start + 300000U; evt_lost = 0U; evt_gen = (n >= 2U);
   printf("BENCH S%u start: %lu s\r\n", n, (unsigned long)sec);
 }
 
@@ -220,12 +223,6 @@ void superloop_run(void)
     {
       next_long = now + ((bench == 2U) ? 5000000U : 1000000U);   /* S3: після кожного запису одразу наступний через 1 с */
       t0 = perf_us(); sd_write_block(); d = perf_us() - t0; perf_add(&st_long, d); busy_us += d; long_runs++;
-    }
-    if (bench >= 2U && (int32_t)(perf_us() - next_evt) >= 0)  /* подія в довільний момент */
-    {
-      rnd = rnd * 1103515245U + 12345U;
-      next_evt = perf_us() + 100000U + ((rnd >> 16) % 300000U);
-      evt_due = perf_us(); evt_armed = 1U;
     }
     t0 = perf_us(); cli_task(); d = perf_us() - t0;
     if (d > 20U) { perf_add(&st_cli, d); busy_us += d; }

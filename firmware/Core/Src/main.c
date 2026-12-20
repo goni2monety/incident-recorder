@@ -29,7 +29,7 @@
 #include "mpu6050.h"
 #include "bmp180.h"
 #include "incident.h"
-extern void superloop_run(void);
+extern void rtos_run(void);
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -348,7 +348,7 @@ int main(void)
 
   printf("\r\n========================================\r\n");
   printf("hello from STM32 Blue Pill (F103C8)\r\n");
-  printf("Incident Recorder, lab 3: super loop + measurements\r\n");
+  printf("Incident Recorder, lab 4: FreeRTOS\r\n");
   printf("SYSCLK = %lu Hz, HCLK = %lu Hz, PCLK1 = %lu Hz, PCLK2 = %lu Hz\r\n",
          HAL_RCC_GetSysClockFreq(), HAL_RCC_GetHCLKFreq(),
          HAL_RCC_GetPCLK1Freq(), HAL_RCC_GetPCLK2Freq());
@@ -373,7 +373,7 @@ int main(void)
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-  superloop_run();                  /* ЛР3: super loop з вимірюванням, не повертається */
+  rtos_run();                       /* ЛР4: FreeRTOS, не повертається */
   while (1) { }
   /* USER CODE END 3 */
 }

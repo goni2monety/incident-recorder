@@ -64,3 +64,12 @@ docker build -t stm32-build docker/
 Каталог `firmware/Drivers/` не зберігається в Git (≈7 МБ сторонніх файлів ST). Його завантажує `make drivers`
 (скрипт `scripts/fetch-drivers.sh`, зафіксовані коміти `stm32f1xx_hal_driver` v1.1.10, `cmsis_device_f1`, `cmsis_core`);
 цей крок виконується автоматично перед `make build` і `make local`. Потрібен лише `git`.
+
+## Звіти
+
+| ЛР | Тема | Звіт | PDF | Гілка / тег |
+|---|---|---|---|---|
+| 1 | Середовище розробки, bring-up | [docs/report.md](docs/report.md) | [lab1-report.pdf](docs/lab1-report.pdf) | `lab1` |
+| 2 | Периферія, аналіз шин, архітектура, тести | [docs/lab2-report.md](docs/lab2-report.md) | [lab2-report.pdf](docs/lab2-report.pdf) | `lab2` |
+| 3 | Суперцикл і вимірювання | [docs/lab3-report.md](docs/lab3-report.md) | [lab3-report.pdf](docs/lab3-report.pdf) | `lab3` |
+| 4 | FreeRTOS і порівняння | [docs/lab4-report.md](docs/lab4-report.md) | [lab4-report.pdf](docs/lab4-report.pdf) | `lab4` |

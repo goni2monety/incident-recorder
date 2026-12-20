@@ -42,4 +42,3 @@
 - SD Association, *Physical Layer Simplified Specification*; ST AN5595.
 - Wokwi: <https://docs.wokwi.com/getting-started/supported-hardware>, <https://docs.wokwi.com/parts/board-stm32-bluepill>.
 
-> Номери сторінок у PDF-версіях різняться за ревізіями документів, тому посилання наведено на розділи й регістри; перед здачею варто додати номери сторінок зі своєї копії даташитів.

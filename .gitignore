@@ -1,0 +1,23 @@
+# build products
+firmware/build/
+*.o
+*.d
+*.elf
+*.map
+*.lst
+*.su
+*.hex
+*.bin
+
+# Wokwi
+wokwi-cli
+.wokwi/
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# драйвери HAL/CMSIS: завантажуються командою make drivers
+firmware/Drivers/

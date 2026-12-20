@@ -1,0 +1,7 @@
+BENCH S1 done: window_us=6015978 load_pct=64 imu_missed=0 long_runs=0 rx_overruns=0 evt_lost=0
+STAT imu n=240 min/avg/max=15891/15892/15902 us; baro n=6 7539/7543/7558; light n=60 167/167/168; loop avg 172 max 23752; imu_late avg 34 max 256
+BENCH S2 done: window_us=13655313 load_pct=85 imu_missed=212 long_runs=3 rx_overruns=0 evt_lost=57
+STAT imu n=230 15906/15922/15948; baro n=11 7482/7841/8218; light n=110 167/168/179; cli n=382 22/22/42; sdwrite n=3 2641013/2641018/2641027; loop max 2657076; imu_late avg 23313 max 2638937; evt_latency n=43 19/127570/2658013
+BENCH S3 done: window_us=14301734 load_pct=97 imu_missed=527 long_runs=5 rx_overruns=0 evt_lost=94
+STAT imu n=44 15906/15915/15938; baro n=7 7482/7791/8220; sdwrite n=5 2641015/2641024/2641027; loop avg 3012 max 2665565; imu_late avg 301631 max 2696932; evt_latency n=10 26/1036753/2593013
+(усі часи — симулятор Wokwi, SysTick-µs; Wokwi ~18-35 % реального часу)

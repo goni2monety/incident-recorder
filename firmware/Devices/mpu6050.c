@@ -78,3 +78,19 @@ uint32_t mpu6050_magnitude_mg(const mpu6050_raw_t *raw)
 
   return isqrt_u64((uint64_t)(x * x + y * y + z * z));
 }
+
+int mpu6050_read_gyro(const i2c_bus_t *bus, uint8_t addr7, mpu6050_raw_t *out)
+{
+  uint8_t reg = 0x43U;                       /* GYRO_XOUT_H */
+  uint8_t b[6];
+  int rc = bus->xfer(bus->ctx, addr7, &reg, 1U, b, 6U);
+
+  if (rc != BUS_OK)
+  {
+    return rc;
+  }
+  out->x = (int16_t)(((uint16_t)b[0] << 8) | b[1]);
+  out->y = (int16_t)(((uint16_t)b[2] << 8) | b[3]);
+  out->z = (int16_t)(((uint16_t)b[4] << 8) | b[5]);
+  return BUS_OK;
+}

@@ -32,6 +32,9 @@ Core/Src/main.c \
 Core/Src/stm32f1xx_it.c \
 Core/Src/stm32f1xx_hal_msp.c \
 Platform/bus_i2c_hal.c \
+Platform/superloop.c \
+App/perfstat.c \
+App/detect.c \
 Devices/mpu6050.c \
 Devices/bmp180.c \
 App/incident.c \
@@ -56,7 +59,7 @@ Core/Src/sysmem.c \
 Core/Src/syscalls.c
 
 # власний код проєкту збирається з -Wextra (вендорський HAL — без)
-OWN_OBJS = $(addprefix $(BUILD_DIR)/,main.o bus_i2c_hal.o mpu6050.o bmp180.o incident.o)
+OWN_OBJS = $(addprefix $(BUILD_DIR)/,main.o bus_i2c_hal.o superloop.o perfstat.o detect.o mpu6050.o bmp180.o incident.o)
 
 # ASM sources
 ASM_SOURCES =  \

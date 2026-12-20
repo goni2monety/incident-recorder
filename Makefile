@@ -68,6 +68,8 @@ test: check-deps
 	mkdir -p build
 	gcc $(TEST_CFLAGS) $(TEST_INC) $(TEST_SRC) -o build/tests
 	./build/tests
+	gcc $(TEST_CFLAGS) $(TEST_INC) tests/test_detect.c firmware/App/detect.c firmware/App/perfstat.c -o build/tests_detect
+	./build/tests_detect
 
 coverage:
 	rm -rf build/cov && mkdir -p build/cov

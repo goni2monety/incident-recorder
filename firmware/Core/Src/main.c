@@ -29,6 +29,7 @@
 #include "mpu6050.h"
 #include "bmp180.h"
 #include "incident.h"
+extern void superloop_run(void);
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -179,7 +180,7 @@ static void SD_BitBangInit(void)
   sd_bitbang = 1U;
 }
 
-static uint8_t SD_Xfer(uint8_t out)
+uint8_t SD_Xfer(uint8_t out)
 {
   uint8_t in = 0xFFU;
   if (sd_bitbang != 0U)
@@ -203,7 +204,7 @@ static uint8_t SD_Xfer(uint8_t out)
 
 static uint8_t sd_dbg[10];     /* raw bytes read while waiting for R1 (diagnostics) */
 
-static uint8_t SD_Cmd(uint8_t cmd, uint32_t arg, uint8_t crc, uint8_t *r7)
+uint8_t SD_Cmd(uint8_t cmd, uint32_t arg, uint8_t crc, uint8_t *r7)
 {
   uint8_t r1 = 0xFFU;
 
@@ -290,7 +291,7 @@ static void SPI_Probe_SD(void)
 }
 
 /* ---- ADC ----------------------------------------------------------------- */
-static int ADC_ReadLight(uint32_t *raw, uint32_t *mv)
+int ADC_ReadLight(uint32_t *raw, uint32_t *mv)
 {
   if (HAL_ADC_Start(&hadc1) != HAL_OK)
   {
@@ -347,7 +348,7 @@ int main(void)
 
   printf("\r\n========================================\r\n");
   printf("hello from STM32 Blue Pill (F103C8)\r\n");
-  printf("Incident Recorder, lab 1: platform bring-up\r\n");
+  printf("Incident Recorder, lab 3: super loop + measurements\r\n");
   printf("SYSCLK = %lu Hz, HCLK = %lu Hz, PCLK1 = %lu Hz, PCLK2 = %lu Hz\r\n",
          HAL_RCC_GetSysClockFreq(), HAL_RCC_GetHCLKFreq(),
          HAL_RCC_GetPCLK1Freq(), HAL_RCC_GetPCLK2Freq());
@@ -372,66 +373,8 @@ int main(void)
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-  uint32_t next_tick_ms = HAL_GetTick() + 1000U;
-  uint32_t seconds = 0U;
-  GPIO_PinState btn_prev = GPIO_PIN_SET;     /* pull-up: released = 1 */
-  incident_t inc;
-  i2c_bus_t i2c_bus = platform_i2c1_bus();
-  uint32_t next_sample_ms = HAL_GetTick() + 100U;
-
-  incident_init(&inc, 500U);          /* поріг: відхилення |a| від 1 g на 500 мг */
-
-  while (1)
-  {
-    /* USER CODE END WHILE */
-
-    /* USER CODE BEGIN 3 */
-    /* button: poll every 10 ms, falling edge = pressed */
-    GPIO_PinState btn = HAL_GPIO_ReadPin(BTN_ARM_GPIO_Port, BTN_ARM_Pin);
-    if (btn_prev == GPIO_PIN_SET && btn == GPIO_PIN_RESET)
-    {
-      (void)incident_toggle_arm(&inc);
-      HAL_GPIO_WritePin(LED_EVENT_GPIO_Port, LED_EVENT_Pin,
-                        inc.armed ? GPIO_PIN_SET : GPIO_PIN_RESET);
-      printf("[BTN] PB12 pressed -> %s (t = %lu ms)\r\n",
-             inc.armed ? "ARMED" : "DISARMED", HAL_GetTick());
-      HAL_Delay(30U);                        /* simple debounce */
-      btn = HAL_GPIO_ReadPin(BTN_ARM_GPIO_Port, BTN_ARM_Pin);
-    }
-    btn_prev = btn;
-
-    /* на охороні: акселерометр опитується кожні 100 мс */
-    if (inc.armed && (int32_t)(HAL_GetTick() - next_sample_ms) >= 0)
-    {
-      mpu6050_raw_t a;
-      next_sample_ms += 100U;
-      if (mpu6050_read_accel(&i2c_bus, MPU6050_ADDR, &a) == BUS_OK &&
-          incident_update(&inc, mpu6050_magnitude_mg(&a)) == INC_IMPACT)
-      {
-        printf("[EVENT] IMPACT |a| = %lu mg (event #%lu, t = %lu ms)\r\n",
-               (unsigned long)mpu6050_magnitude_mg(&a), (unsigned long)inc.events,
-               (unsigned long)HAL_GetTick());
-      }
-    }
-
-    if ((int32_t)(HAL_GetTick() - next_tick_ms) >= 0)
-    {
-      uint32_t raw = 0U, mv = 0U;
-      next_tick_ms += 1000U;
-      seconds++;
-      HAL_GPIO_TogglePin(LED_BOARD_GPIO_Port, LED_BOARD_Pin);
-      if (ADC_ReadLight(&raw, &mv))
-      {
-        printf("tick %lu  | light ADC = %lu (%lu mV) | %s\r\n",
-               seconds, raw, mv, inc.armed ? "armed" : "disarmed");
-      }
-      else
-      {
-        printf("tick %lu  | ADC error\r\n", seconds);
-      }
-    }
-    HAL_Delay(10U);
-  }
+  superloop_run();                  /* ЛР3: super loop з вимірюванням, не повертається */
+  while (1) { }
   /* USER CODE END 3 */
 }
 

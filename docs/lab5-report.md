@@ -59,8 +59,8 @@ QP/C 8.1.7 (`firmware/Middlewares/qpc/`), порт «QP/C поверх FreeRTOS�
 | задача cli (3), сповіщення з UART | Console (2), `CHAR` з ISR | рядок збирає стан `line`; команди — події `CMD_ARM`, `CMD_DISARM` |
 | задача longop (1), опитування 10 мс | Logger (1), кроки `LOG_STEP` по 8 байтів | довга операція розбита на кроки RTC; між кроками Logger бачить `LOG_ABORT` |
 | мʼютекс `busMutex` | Bus (5) — власник шини | клієнти шлють `BUS_REQ` і чекають `BUS_DONE`, шину ніхто не «блокує» |
-| задача bench (2) і сценарії | `bsp.c`: bench (2) | службова задача; блокувальні виклики лишились тільки тут |
-| сповіщення, черги, `vTaskDelay`, мʼютекс | черги AO, часові події, пул подій | у `firmware/App` (крім `bsp.c`, `main.c`) API синхронізації немає |
+| задача bench (2) і сценарії | `Platform/bsp.c`: bench (2) | службова задача; блокувальні виклики лишились тільки тут |
+| сповіщення, черги, `vTaskDelay`, мʼютекс | черги AO, часові події, пул подій | у `firmware/App` API синхронізації немає (блокувальні обгортки — у `firmware/Platform/bsp.c`) |
 
 ## 4. AO-власники ресурсів
 
@@ -81,7 +81,7 @@ QP/C 8.1.7 (`firmware/Middlewares/qpc/`), порт «QP/C поверх FreeRTOS�
 Команди з методички виконано перед вимірюваннями і повторено після останньої зміни коду; обидві повертають порожній вивід:
 
 ```
-grep -rnE 'xSemaphore|xQueue|vTaskDelay|TaskNotify|EventGroup|xTimer' firmware/App --include='*.c' --exclude=bsp.c --exclude=main.c
+grep -rnE 'xSemaphore|xQueue|vTaskDelay|TaskNotify|EventGroup|xTimer' firmware/App --include='*.c'
 grep -rn 'HAL_Delay' firmware/App
 ```
 

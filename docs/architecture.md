@@ -6,7 +6,8 @@
 firmware/
 ├── Core/       згенерований CubeMX код (main, init периферії, IRQ); власний код — лише в USER CODE
 ├── Drivers/    CMSIS + HAL від ST (завантажується scripts/fetch-drivers.sh за зафіксованими комітами)
-├── Platform/   адаптація до плати: i2c_bus_t поверх HAL (bus_i2c_hal.c) — єдине місце, де драйвери торкаються HAL
+├── Platform/   адаптація до плати: i2c_bus_t поверх HAL (bus_i2c_hal.c) — єдине місце, де драйвери торкаються HAL;
+│               також код, привʼязаний до плати і планувальника (rtos.c, bsp.c, bus.c — Bus AO володіє шиною)
 ├── Devices/    драйвери MPU6050 і BMP180; залежать лише від bus.h
 └── App/        прикладна логіка (incident.c): охорона і виявлення удару; не знає про HAL і про датчики
 tests/          хостові тести (gcc), fake-шина

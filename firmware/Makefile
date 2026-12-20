@@ -48,7 +48,7 @@ Middlewares/qpc/src/qf_qeq.c \
 Middlewares/qpc/src/qf_qmact.c \
 Middlewares/qpc/src/qf_time.c \
 Middlewares/qpc/ports/qf_port.c \
-App/bus.c \
+Platform/bus.c \
 App/capture.c \
 App/sensor.c \
 App/controller.c \
@@ -56,7 +56,7 @@ App/logger.c \
 App/console.c \
 App/hog.c \
 App/app_main.c \
-App/bsp.c \
+Platform/bsp.c \
 App/perfstat.c \
 App/detect.c \
 Devices/mpu6050.c \

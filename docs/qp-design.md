@@ -39,7 +39,7 @@
 
 ## Принципи, які виконано
 
-1. Об'єкти взаємодіють лише подіями. У коді застосунку (`firmware/App`, крім `bsp.c` і `main.c`) немає `xSemaphore*`, `xQueue*`, `vTaskDelay`, `xTaskNotify*`, `xEventGroup*`, `xTimer*`, `HAL_Delay` — перевіряється `grep`, див. нижче.
+1. Об'єкти взаємодіють лише подіями. У коді застосунку (`firmware/App`; `bsp.c` і `bus.c` лежать у `firmware/Platform`, бо працюють з HAL і драйверами) немає `xSemaphore*`, `xQueue*`, `vTaskDelay`, `xTaskNotify*`, `xEventGroup*`, `xTimer*`, `HAL_Delay` — перевіряється `grep`, див. нижче.
 2. Кожен спільний ресурс має єдиного власника: I²C — Bus, microSD — Logger, UART-приймання — Console, вхід події B — Capture, режим продукту — Controller. Мʼютексів немає: інверсія пріоритетів через шину неможлива за побудовою (клієнти шини не утримують нічого, чекають відповіді як події).
 3. ISR лише публікують: тік-хук викликає `QTIMEEVT_TICK_FROM_ISR` і `QACTIVE_POST_FROM_ISR`, обробка — в AO.
 4. Уся пам'ять статична: черги, стеки, пул подій і `QTimeEvt` — масиви/поля у `.bss`. `heap_4` не збирається.
@@ -48,7 +48,7 @@
 ## Перевірка принципів
 
 ```
-grep -rnE 'xSemaphore|xQueue|vTaskDelay|TaskNotify|EventGroup|xTimer' firmware/App --include='*.c' --exclude=bsp.c --exclude=main.c
+grep -rnE 'xSemaphore|xQueue|vTaskDelay|TaskNotify|EventGroup|xTimer' firmware/App --include='*.c'
 grep -rn 'HAL_Delay' firmware/App
 ```
 

@@ -44,6 +44,7 @@ static TaskHandle_t h_event, h_cli;
 static uint32_t snap[MAXT], snap_idle;
 static uint32_t tick_hook_max, tick_hook_n;
 
+
 /* мʼютекс на транзакцію I²C: драйвери з ЛР2 не змінювались */
 static int locked_xfer(void *ctx, uint8_t a, const uint8_t *tx, uint16_t ntx, uint8_t *rx, uint16_t nrx)
 {
@@ -94,6 +95,7 @@ void vApplicationTickHook(void)
   t0 = perf_us() - t0; tick_hook_n++;
   if (t0 > tick_hook_max && t0 < 1000U) { tick_hook_max = t0; }
 }
+void rtos_assert(const char *f, int l) { __asm volatile ("cpsid i"); printf("ASSERT %s:%d\r\n", f, l); for (;;) { } }
 void vApplicationStackOverflowHook(TaskHandle_t t, char *name) { (void)t; printf("FATAL stack overflow in %s\r\n", name); for (;;) { } }
 void vApplicationMallocFailedHook(void) { printf("FATAL malloc failed\r\n"); for (;;) { } }
 
@@ -293,5 +295,6 @@ void rtos_run(void)
   xTaskCreate(long_task,  "longop", 256, NULL, 1, NULL);
   SysTick->CTRL &= ~SysTick_CTRL_TICKINT_Msk;     /* до старту ядра SysTick_Handler = порт ОС */
   vTaskStartScheduler();
+
   for (;;) { }
 }

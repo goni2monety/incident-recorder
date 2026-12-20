@@ -256,7 +256,24 @@ static void prvPortStartFirstTask( void )
         " cpsie f               \n"
         " dsb                   \n"
         " isb                   \n"
+#ifdef RTOS_START_WITHOUT_SVC
+        /* Wokwi не доставляє SVC: дії SVC_Handler виконуються тут же в потоковому режимі */
+        " ldr r3, =pxCurrentTCB \n"
+        " ldr r1, [r3]          \n"
+        " ldr r0, [r1]          \n"
+        " ldmia r0!, {r4-r11}   \n"
+        " msr psp, r0           \n"
+        " mov r0, #0            \n"
+        " msr basepri, r0       \n"
+        " mov r1, #2            \n"
+        " msr control, r1       \n"
+        " isb                   \n"
+        " pop {r0-r3, r12, lr}  \n"
+        " pop {r4, r5}          \n"
+        " bx r4                 \n"
+#else
         " svc 0                 \n" /* System call to start first task. */
+#endif
         " nop                   \n"
         " .ltorg                \n"
         );

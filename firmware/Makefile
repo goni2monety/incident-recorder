@@ -152,6 +152,7 @@ vpath %.c $(sort $(dir $(C_SOURCES)))
 OBJECTS += $(addprefix $(BUILD_DIR)/,$(notdir $(ASM_SOURCES:.s=.o)))
 vpath %.s $(sort $(dir $(ASM_SOURCES)))
 
+$(BUILD_DIR)/port.o: CFLAGS += -DRTOS_PORT_NO_ASSERT -DRTOS_START_WITHOUT_SVC
 $(OWN_OBJS): CFLAGS += -Wextra
 
 $(BUILD_DIR)/%.o: %.c Makefile | $(BUILD_DIR)

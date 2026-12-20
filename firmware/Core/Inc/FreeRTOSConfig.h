@@ -41,7 +41,13 @@ extern uint32_t perf_us_rt(void);
 #define configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY 5
 #define configKERNEL_INTERRUPT_PRIORITY         (configLIBRARY_LOWEST_INTERRUPT_PRIORITY << (8 - configPRIO_BITS))
 #define configMAX_SYSCALL_INTERRUPT_PRIORITY    (configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY << (8 - configPRIO_BITS))
-#define configASSERT(x) do { if ((x) == 0) { __asm volatile ("cpsid i"); for (;;) { } } } while (0)
+/* port.c: Wokwi не повертає записані біти NVIC_IPR (читає 0) — перевірки порту вимкнено лише для нього */
+#ifdef RTOS_PORT_NO_ASSERT
+#define configASSERT(x) ((void)0)
+#else
+extern void rtos_assert(const char *f, int l);
+#define configASSERT(x) do { if ((x) == 0) { rtos_assert(__FILE__, __LINE__); } } while (0)
+#endif
 
 #define vPortSVCHandler    SVC_Handler
 #define xPortPendSVHandler PendSV_Handler

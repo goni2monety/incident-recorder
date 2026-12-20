@@ -5,4 +5,4 @@ elf = 'firmware/build/firmware.elf'
 # GDB: F1 -> "Wokwi: Start Simulator and Wait for Debugger"
 gdbServerPort = 3333
 # Logic-analyzer capture (open in PulseView / Surfer / GTKWave)
-vcdFile = 'docs/captures/lab1-bringup.vcd'
+vcdFile = 'docs/captures/lab3-bench.vcd'

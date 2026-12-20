@@ -41,6 +41,7 @@ static uint32_t last_mag = 1000;
 static uint8_t bench;
 static uint32_t bench_end, bench_start, next_long, next_evt, rnd = 12345U;
 static uint32_t long_runs;
+static uint8_t auto_next = 1U;      /* після старту автоматично S1, S2, S3 по черзі */
 
 /* ---- UART RX: переривання + кільцевий буфер ------------------------------ */
 static uint8_t rx_ring[64], rx_b;
@@ -111,6 +112,7 @@ static void print_stat(const perf_stat_t *s)
          (unsigned long)s->max);
 }
 
+static void bench_start_run(uint8_t n, uint32_t sec);
 static void bench_report(uint32_t total_us)
 {
   uint32_t i;
@@ -123,6 +125,8 @@ static void bench_report(uint32_t total_us)
   for (i = 0U; i < PERF_BINS; i++) { printf(" %lu", (unsigned long)st_late.hist[i]); }
   printf("\r\n");
   bench = 0U;
+  if (auto_next != 0U && auto_next < 3U) { auto_next++; bench_start_run(auto_next, 10U); }
+  else { auto_next = 0U; }
 }
 
 static void bench_start_run(uint8_t n, uint32_t sec)
@@ -172,7 +176,8 @@ void superloop_run(void)
   uint32_t imu_next = perf_us() + IMU_PERIOD_US, light_next = perf_us() + LIGHT_PERIOD_US;
   uint32_t baro_next = perf_us() + BARO_PERIOD_US, t, t0, d, now;
   superloop_init();
-  printf("Type: bench 1 | bench 2 | bench 3 (10 s each)\r\n");
+  printf("AUTO: S1, S2, S3 по 10 с; далі CLI: bench 1|2|3, arm, disarm\r\n");
+  bench_start_run(1U, 10U);
   for (;;)
   {
     uint32_t loop0 = perf_us();

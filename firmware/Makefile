@@ -32,7 +32,12 @@ Core/Src/main.c \
 Core/Src/stm32f1xx_it.c \
 Core/Src/stm32f1xx_hal_msp.c \
 Platform/bus_i2c_hal.c \
-Platform/superloop.c \
+Platform/rtos.c \
+Middlewares/FreeRTOS/tasks.c \
+Middlewares/FreeRTOS/queue.c \
+Middlewares/FreeRTOS/list.c \
+Middlewares/FreeRTOS/portable/GCC/ARM_CM3/port.c \
+Middlewares/FreeRTOS/portable/MemMang/heap_4.c \
 App/perfstat.c \
 App/detect.c \
 Devices/mpu6050.c \
@@ -59,7 +64,7 @@ Core/Src/sysmem.c \
 Core/Src/syscalls.c
 
 # власний код проєкту збирається з -Wextra (вендорський HAL — без)
-OWN_OBJS = $(addprefix $(BUILD_DIR)/,main.o bus_i2c_hal.o superloop.o perfstat.o detect.o mpu6050.o bmp180.o incident.o)
+OWN_OBJS = $(addprefix $(BUILD_DIR)/,main.o bus_i2c_hal.o rtos.o perfstat.o detect.o mpu6050.o bmp180.o incident.o)
 
 # ASM sources
 ASM_SOURCES =  \
@@ -106,6 +111,8 @@ C_INCLUDES =  \
 -IPlatform \
 -IDevices \
 -IApp \
+-IMiddlewares/FreeRTOS/include \
+-IMiddlewares/FreeRTOS/portable/GCC/ARM_CM3 \
 -IDrivers/STM32F1xx_HAL_Driver/Inc \
 -IDrivers/STM32F1xx_HAL_Driver/Inc/Legacy \
 -IDrivers/CMSIS/Device/ST/STM32F1xx/Include \

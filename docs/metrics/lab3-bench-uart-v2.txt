@@ -1,0 +1,44 @@
+Прошивка lab3, коміт c0c9460 (рядок "FW c0c9460" у лозі), Wokwi, автозапуск S1/S2/S3 + сценарій відмови I2C.
+Скриншоти: docs/lab_3/img/run-s1-s2.jpg, docs/lab_3/img/run-full.jpg
+
+FW c0c9460
+BOOT first_imu_ms=530
+BENCH S1 done: window_us=6010027 load_pct=64 imu_missed=0 long_runs=0 rx_overruns=0 evt_lost=0
+STAT name=imu n=240 min_us=15892 avg_us=15902 max_us=18155
+STAT name=baro n=6 min_us=7532 avg_us=7549 max_us=7584
+STAT name=light n=60 min_us=167 avg_us=167 max_us=168
+STAT name=loop n=31340 min_us=47 avg_us=172 max_us=23780
+STAT name=imu_late n=240 min_us=4 avg_us=34 max_us=67
+HIST imu_lateness_us: 240 0 0 0 0 0 0 0
+STACK used_bytes=552 free_bytes=18456 heap_end=0x20000580 stack_top=0x20005000
+
+BENCH S2 done: window_us=13655758 load_pct=85 imu_missed=212 long_runs=3 rx_overruns=0 evt_lost=57
+STAT name=imu n=230 min_us=15910 avg_us=15915 max_us=15945
+STAT name=baro n=11 min_us=7357 avg_us=7568 max_us=7716
+STAT name=light n=111 min_us=167 avg_us=168 max_us=180
+STAT name=cli n=337 min_us=22 avg_us=22 max_us=42
+STAT name=sdwrite n=3 min_us=2641013 avg_us=2641018 max_us=2641027
+STAT name=loop n=28017 min_us=49 avg_us=468 max_us=2657248
+STAT name=imu_late n=230 min_us=0 avg_us=23321 max_us=2638968
+STAT name=evt_latency n=43 min_us=15 avg_us=126569 max_us=2658013
+HIST imu_lateness_us: 224 1 0 0 2 1 0 2
+STACK used_bytes=608 free_bytes=18400 heap_end=0x20000580 stack_top=0x20005000
+
+BENCH S3 done: window_us=14301142 load_pct=97 imu_missed=528 long_runs=5 rx_overruns=0 evt_lost=94
+STAT name=imu n=44 min_us=15914 avg_us=15915 max_us=15939
+STAT name=baro n=7 min_us=7487 avg_us=7631 max_us=7697
+STAT name=light n=41 min_us=167 avg_us=168 max_us=179
+STAT name=cli n=52 min_us=22 avg_us=22 max_us=25
+STAT name=sdwrite n=5 min_us=2641015 avg_us=2641024 max_us=2641027
+STAT name=loop n=4727 min_us=49 avg_us=3005 max_us=2665004
+STAT name=imu_late n=44 min_us=1 avg_us=301884 max_us=2709775
+STAT name=evt_latency n=10 min_us=35 avg_us=1036187 max_us=2592013
+HIST imu_lateness_us: 36 1 0 0 2 0 0 5
+STACK used_bytes=608 free_bytes=18400 heap_end=0x20000580 stack_top=0x20005000
+FAULT i2c addr=0x50 n=10 rc=-1 min_us=232 max_us=241
+FAULT recovery mpu6050 rc=0 who_am_i=0x68 t_us=501
+
+Логічний аналізатор (docs/captures/lab3-run.vcd, розбір scripts/vcd_timing.py):
+  CS microSD низький під час запису блоку: 2 635 984 … 2 635 998 мкс (8 записів)
+  Пауза на SCL (IMU не опитується) під час запису: 2 641 … 2 719 мс
+Пам'ять (--print-memory-usage): FLASH 30672 B з 64 KB (46.80 %), RAM 2944 B з 20 KB (14.38 %)

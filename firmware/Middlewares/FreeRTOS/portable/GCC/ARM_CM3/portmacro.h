@@ -87,7 +87,7 @@ typedef unsigned long    UBaseType_t;
  * PRIMASK = 1) і зберігає як адресу повернення саму цю інструкцію. Тому запис
  * зроблено фіксованою 16-бітною командою "str r2, [r0]", яку
  * vPortWokwiSkipYield() пропускає під час відновлення задачі. */
-#define portYIELD()                                                         \
+#define portYIELD_NOW()                                                      \
     {                                                                       \
         __asm volatile ( "mrs r1, primask    \n"                            \
                          "cpsid i            \n"                            \
@@ -99,6 +99,11 @@ typedef unsigned long    UBaseType_t;
                          "isb                \n"                            \
                          ::: "r0", "r1", "r2", "memory" );                  \
     }
+
+/* На реальному ядрі PendSV, виставлений всередині критичної секції, чекає її завершення.
+ * Wokwi виконує його одразу, тому в задачі запит відкладається до виходу з секції. */
+void vPortYield( void );
+#define portYIELD()    vPortYield()
 
 void vPortWokwiSkipYield( void );
 #define portNVIC_INT_CTRL_REG     ( *( ( volatile uint32_t * ) 0xe000ed04 ) )

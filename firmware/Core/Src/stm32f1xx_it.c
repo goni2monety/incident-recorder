@@ -75,6 +75,8 @@ void NMI_Handler(void)
 void HardFault_Handler(void)
 {
   /* USER CODE BEGIN HardFault_IRQn 0 */
+  extern void hardfault_report(uint32_t sp_main, uint32_t sp_proc);
+  { uint32_t m, p; __asm volatile ("mrs %0, msp" : "=r"(m)); __asm volatile ("mrs %0, psp" : "=r"(p)); hardfault_report(m, p); }
 
   /* USER CODE END HardFault_IRQn 0 */
   while (1)

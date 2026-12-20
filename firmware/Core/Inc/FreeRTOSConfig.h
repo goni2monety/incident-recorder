@@ -14,7 +14,7 @@ extern uint32_t perf_us_rt(void);
 #define RTOS_TICK_HZ 1000
 #endif
 #define configTICK_RATE_HZ                      ((TickType_t)RTOS_TICK_HZ)
-#define configMAX_PRIORITIES                    6
+#define configMAX_PRIORITIES                    8
 #define configMINIMAL_STACK_SIZE                ((uint16_t)128)
 #define configTOTAL_HEAP_SIZE                   ((size_t)(13 * 1024))
 #define configMAX_TASK_NAME_LEN                 8
@@ -24,10 +24,10 @@ extern uint32_t perf_us_rt(void);
 #define configQUEUE_REGISTRY_SIZE               0
 #define configUSE_TIMERS                        0
 #define configUSE_NEWLIB_REENTRANT              0
-#define configSUPPORT_DYNAMIC_ALLOCATION        1
-#define configSUPPORT_STATIC_ALLOCATION         0
+#define configSUPPORT_DYNAMIC_ALLOCATION        0   /* ЛР5: уся памʼять статична */
+#define configSUPPORT_STATIC_ALLOCATION         1
 #define configCHECK_FOR_STACK_OVERFLOW          2
-#define configUSE_MALLOC_FAILED_HOOK            1
+#define configUSE_MALLOC_FAILED_HOOK            0
 #define configUSE_TRACE_FACILITY                1
 #define configGENERATE_RUN_TIME_STATS           1
 #define portCONFIGURE_TIMER_FOR_RUN_TIME_STATS() do {} while (0)
@@ -37,6 +37,8 @@ extern uint32_t perf_us_rt(void);
 #define INCLUDE_vTaskDelay                      1
 #define INCLUDE_vTaskDelete                     1
 #define INCLUDE_vTaskDelayUntil                 1
+#define INCLUDE_vTaskPrioritySet                1
+#define INCLUDE_uxTaskPriorityGet               1
 #define INCLUDE_uxTaskGetStackHighWaterMark     1
 #define INCLUDE_xTaskGetIdleTaskHandle          1
 #define INCLUDE_xTaskGetCurrentTaskHandle       1

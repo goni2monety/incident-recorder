@@ -32,12 +32,31 @@ Core/Src/main.c \
 Core/Src/stm32f1xx_it.c \
 Core/Src/stm32f1xx_hal_msp.c \
 Platform/bus_i2c_hal.c \
-Platform/rtos.c \
 Middlewares/FreeRTOS/tasks.c \
 Middlewares/FreeRTOS/queue.c \
 Middlewares/FreeRTOS/list.c \
 Middlewares/FreeRTOS/portable/GCC/ARM_CM3/port.c \
-Middlewares/FreeRTOS/portable/MemMang/heap_4.c \
+Middlewares/qpc/src/qep_hsm.c \
+Middlewares/qpc/src/qep_msm.c \
+Middlewares/qpc/src/qf_act.c \
+Middlewares/qpc/src/qf_defer.c \
+Middlewares/qpc/src/qf_dyn.c \
+Middlewares/qpc/src/qf_mem.c \
+Middlewares/qpc/src/qf_ps.c \
+Middlewares/qpc/src/qf_qact.c \
+Middlewares/qpc/src/qf_qeq.c \
+Middlewares/qpc/src/qf_qmact.c \
+Middlewares/qpc/src/qf_time.c \
+Middlewares/qpc/ports/qf_port.c \
+App/bus.c \
+App/capture.c \
+App/sensor.c \
+App/controller.c \
+App/logger.c \
+App/console.c \
+App/hog.c \
+App/app_main.c \
+App/bsp.c \
 App/perfstat.c \
 App/detect.c \
 Devices/mpu6050.c \
@@ -64,7 +83,7 @@ Core/Src/sysmem.c \
 Core/Src/syscalls.c
 
 # власний код проєкту збирається з -Wextra (вендорський HAL — без)
-OWN_OBJS = $(addprefix $(BUILD_DIR)/,main.o bus_i2c_hal.o rtos.o perfstat.o detect.o mpu6050.o bmp180.o incident.o)
+OWN_OBJS = $(addprefix $(BUILD_DIR)/,main.o bus_i2c_hal.o bus.o capture.o sensor.o controller.o logger.o console.o hog.o app_main.o bsp.o perfstat.o detect.o mpu6050.o bmp180.o incident.o)
 
 # ASM sources
 ASM_SOURCES =  \
@@ -111,6 +130,8 @@ C_INCLUDES =  \
 -IPlatform \
 -IDevices \
 -IApp \
+-IMiddlewares/qpc/include \
+-IMiddlewares/qpc/ports \
 -IMiddlewares/FreeRTOS/include \
 -IMiddlewares/FreeRTOS/portable/GCC/ARM_CM3 \
 -IDrivers/STM32F1xx_HAL_Driver/Inc \
@@ -127,6 +148,7 @@ CFLAGS += -g -gdwarf-2
 FW_GIT := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 RTOS_TICK_HZ ?= 1000
 CFLAGS += -fstack-usage -DFW_GIT=\"$(FW_GIT)\" -DRTOS_TICK_HZ=$(RTOS_TICK_HZ)
+CFLAGS += $(if $(SCN_FATAL),-DSCN_FATAL=$(SCN_FATAL))
 endif
 
 # Generate dependency information

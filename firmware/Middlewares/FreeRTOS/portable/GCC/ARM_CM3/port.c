@@ -138,7 +138,7 @@ static void prvTaskExitError( void );
 
 /* Each task maintains its own interrupt status in the critical nesting
  * variable. */
-static UBaseType_t uxCriticalNesting = 0xaaaaaaaa;
+static UBaseType_t uxCriticalNesting = 0;   /* ЛР5: QP/C входить у критичні секції ще до старту планувальника */
 volatile uint32_t ulPortFirstStart = 0;
 
 /*
@@ -195,6 +195,8 @@ StackType_t * pxPortInitialiseStack( StackType_t * pxTopOfStack,
     pxTopOfStack -= 5;                                                   /* R12, R3, R2 and R1. */
     *pxTopOfStack = ( StackType_t ) pvParameters;                        /* R0 */
     pxTopOfStack -= 8;                                                   /* R11, R10, R9, R8, R7, R6, R5 and R4. */
+    pxTopOfStack--;
+    *pxTopOfStack = 0U;                                                  /* лічильник критичних секцій задачі */
 
     return pxTopOfStack;
 }
@@ -443,6 +445,24 @@ void vPortEndScheduler( void )
 }
 /*-----------------------------------------------------------*/
 
+/* до запуску планувальника лічильник має «порожнє» значення 0xaaaaaaaa */
+uint32_t ulPortCriticalNesting( void ) { return ( uxCriticalNesting == 0xaaaaaaaaU ) ? 0U : ( uint32_t ) uxCriticalNesting; }
+
+static volatile uint32_t ulYieldPending = 0;
+
+void vPortYield( void )
+{
+    if( ( uxCriticalNesting != 0U ) && ( ( portNVIC_INT_CTRL_REG & 0xFFU ) == 0U ) )
+    {
+        ulYieldPending = 1U;       /* задача всередині критичної секції: перемикання після виходу з неї */
+    }
+    else
+    {
+        portYIELD_NOW();
+    }
+}
+/*-----------------------------------------------------------*/
+
 void vPortEnterCritical( void )
 {
     portDISABLE_INTERRUPTS();
@@ -468,6 +488,12 @@ void vPortExitCritical( void )
     if( uxCriticalNesting == 0 )
     {
         portENABLE_INTERRUPTS();
+
+        if( ulYieldPending != 0U )
+        {
+            ulYieldPending = 0U;
+            portYIELD_NOW();
+        }
     }
 }
 /*-----------------------------------------------------------*/
@@ -496,6 +522,9 @@ void xPortPendSVHandler( void )
         "   ldr r2, [r3]                        \n"
         "                                       \n"
         "   stmdb r0!, {r4-r11}                 \n" /* Save the remaining registers. */
+        "   ldr r1, =uxCriticalNesting          \n" /* Wokwi перемикає контекст і всередині критичної секції: */
+        "   ldr r1, [r1]                        \n" /* лічильник вкладеності зберігається окремо для кожної задачі. */
+        "   stmdb r0!, {r1}                     \n"
         "   str r0, [r2]                        \n" /* Save the new top of stack into the first member of the TCB. */
         "                                       \n"
         "   stmdb sp!, {r3, r14}                \n"
@@ -507,10 +536,17 @@ void xPortPendSVHandler( void )
         "                                       \n" /* Restore the context, including the critical nesting count. */
         "3: ldr r1, [r3]                        \n"
         "   ldr r0, [r1]                        \n" /* The first item in pxCurrentTCB is the task top of stack. */
+        "   ldmia r0!, {r1}                     \n" /* лічильник критичних секцій відновлюваної задачі */
+        "   ldr r2, =uxCriticalNesting          \n"
+        "   str r1, [r2]                        \n"
         "   ldmia r0!, {r4-r11}                 \n" /* Pop the registers. */
         "   msr psp, r0                         \n"
         "   isb                                 \n"
-        "   bx r14                              \n"
+        "   cmp r1, #0                          \n" /* задача, витіснена всередині критичної секції, лишається з PRIMASK = 1 */
+        "   beq 4f                              \n"
+        "   mov r2, #1                          \n"
+        "   msr primask, r2                     \n"
+        "4: bx r14                              \n"
         "                                       \n"
         "   .ltorg                              \n"
         "   .align 4                            \n"
@@ -525,7 +561,7 @@ void xPortPendSVHandler( void )
 void vPortWokwiSkipYield( void )
 {
     extern void * volatile pxCurrentTCB;
-    uint32_t * pulFrame = *( uint32_t ** ) pxCurrentTCB + 8;  /* після r4-r11 */
+    uint32_t * pulFrame = *( uint32_t ** ) pxCurrentTCB + 9;  /* після лічильника і r4-r11 */
     uint16_t * pusPC = ( uint16_t * ) pulFrame[ 6 ];
 
     if( ( pulFrame[ 0 ] == 0xe000ed04UL ) && ( *pusPC == 0x6002U ) )
@@ -535,29 +571,55 @@ void vPortWokwiSkipYield( void )
 }
 /*-----------------------------------------------------------*/
 
+/* Wokwi доставляє SysTick навіть при PRIMASK = 1 (тобто всередині критичних секцій).
+ * На реальному МК такий тік зачекав би до виходу з секції. Тут це відтворено програмно:
+ * тік, що прийшов у секції, лише рахується, а виконується на наступному «безпечному» тіку
+ * (усі накопичені тіки обробляються разом, тож жоден не втрачається). */
+static volatile uint32_t ulTicksDeferred = 0;
+static volatile uint32_t ulTickYield = 0;
+static volatile uint32_t ulDeferEnabled = 0;   /* вмикається після старту QF: до того тіки ніхто не захищає */
+void vPortEnableTickDeferral( void ) { ulDeferEnabled = 1U; }
+
+uint32_t ulPortTicksDeferred( void ) { return ulTicksDeferred; }
+void vPortTickYieldRequest( void ) { ulTickYield = 1U; }
+
 void xPortSysTickHandler( void )
 {
-    /* The SysTick runs at the lowest interrupt priority, so when this interrupt
-     * executes all interrupts must be unmasked.  There is therefore no need to
-     * save and then restore the interrupt mask value as its value is already
-     * known. */
+    uint32_t ulMask, ulRun, ulYield;
+
+    __asm volatile ( "mrs %0, primask" : "=r" ( ulMask ) );
+
+    if( ( ulDeferEnabled != 0U ) && ( ( ulMask != 0U ) || ( ulPortCriticalNesting() != 0U ) ) )
+    {
+        ulTicksDeferred++;
+        return;
+    }
+
     portDISABLE_INTERRUPTS();
     traceISR_ENTER();
+    ulRun = 1U + ulTicksDeferred;
+    ulTicksDeferred = 0U;
+    ulYield = 0U;
+
+    while( ulRun-- != 0U )
     {
-        /* Increment the RTOS tick. */
         if( xTaskIncrementTick() != pdFALSE )
         {
-            traceISR_EXIT_TO_SCHEDULER();
-
-            /* A context switch is required.  Context switching is performed in
-             * the PendSV interrupt.  Pend the PendSV interrupt. */
-            portNVIC_INT_CTRL_REG = portNVIC_PENDSVSET_BIT;
-        }
-        else
-        {
-            traceISR_EXIT();
+            ulYield = 1U;
         }
     }
+
+    if( ( ulYield != 0U ) || ( ulTickYield != 0U ) )
+    {
+        ulTickYield = 0U;
+        traceISR_EXIT_TO_SCHEDULER();
+        portNVIC_INT_CTRL_REG = portNVIC_PENDSVSET_BIT;
+    }
+    else
+    {
+        traceISR_EXIT();
+    }
+
     portENABLE_INTERRUPTS();
 }
 /*-----------------------------------------------------------*/

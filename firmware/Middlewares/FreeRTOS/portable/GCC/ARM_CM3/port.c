@@ -139,6 +139,7 @@ static void prvTaskExitError( void );
 /* Each task maintains its own interrupt status in the critical nesting
  * variable. */
 static UBaseType_t uxCriticalNesting = 0xaaaaaaaa;
+volatile uint32_t ulPortFirstStart = 0;
 
 /*
  * The number of SysTick increments that make up one tick period.
@@ -257,20 +258,21 @@ static void prvPortStartFirstTask( void )
         " dsb                   \n"
         " isb                   \n"
 #ifdef RTOS_START_WITHOUT_SVC
-        /* Wokwi не доставляє SVC: дії SVC_Handler виконуються тут же в потоковому режимі */
-        " ldr r3, =pxCurrentTCB \n"
-        " ldr r1, [r3]          \n"
-        " ldr r0, [r1]          \n"
-        " ldmia r0!, {r4-r11}   \n"
-        " msr psp, r0           \n"
+        /* Wokwi не доставляє SVC, а стек процесу вмикається коректно лише
+         * виходом з виключення з EXC_RETURN = 0xFFFFFFFD. Тому перша задача
+         * стартує з PendSV: прапорець ulPortFirstStart просить обробник
+         * не зберігати контекст, а лише відновити першу задачу. */
+        " ldr r0, =ulPortFirstStart \n"
+        " mov r1, #1            \n"
+        " str r1, [r0]          \n"
+        " ldr r0, =0xE000ED04   \n"
+        " mov r1, #0x10000000   \n"
+        " str r1, [r0]          \n"
         " mov r0, #0            \n"
         " msr primask, r0       \n"
-        " mov r1, #2            \n"
-        " msr control, r1       \n"
+        " dsb                   \n"
         " isb                   \n"
-        " pop {r0-r3, r12, lr}  \n"
-        " pop {r4, r5}          \n"
-        " bx r4                 \n"
+        "1: b 1b                \n"
 #else
         " svc 0                 \n" /* System call to start first task. */
 #endif
@@ -476,7 +478,18 @@ void xPortPendSVHandler( void )
 
     __asm volatile
     (
-        "   mrs r0, psp                         \n"
+        "   ldr r1, =0xE000ED04                 \n" /* ICSR */
+        "   mov r2, #0x08000000                 \n" /* PENDSVCLR: запит обслуговується зараз */
+        "   str r2, [r1]                        \n"
+        "   ldr r1, =ulPortFirstStart           \n"
+        "   ldr r2, [r1]                        \n"
+        "   cbz r2, 2f                          \n"
+        "   mov r2, #0                          \n"
+        "   str r2, [r1]                        \n"
+        "   ldr r3, pxCurrentTCBConst           \n"
+        "   mvn r14, #2                         \n" /* EXC_RETURN 0xFFFFFFFD */
+        "   b 3f                                \n"
+        "2: mrs r0, psp                         \n"
         "   isb                                 \n"
         "                                       \n"
         "   ldr r3, pxCurrentTCBConst           \n" /* Get the location of the current TCB. */
@@ -492,17 +505,33 @@ void xPortPendSVHandler( void )
         "   msr primask, r0                     \n"
         "   ldmia sp!, {r3, r14}                \n"
         "                                       \n" /* Restore the context, including the critical nesting count. */
-        "   ldr r1, [r3]                        \n"
+        "3: ldr r1, [r3]                        \n"
         "   ldr r0, [r1]                        \n" /* The first item in pxCurrentTCB is the task top of stack. */
         "   ldmia r0!, {r4-r11}                 \n" /* Pop the registers. */
         "   msr psp, r0                         \n"
         "   isb                                 \n"
         "   bx r14                              \n"
         "                                       \n"
+        "   .ltorg                              \n"
         "   .align 4                            \n"
         "pxCurrentTCBConst: .word pxCurrentTCB  \n"
         ::"i" ( configMAX_SYSCALL_INTERRUPT_PRIORITY )
     );
+}
+/*-----------------------------------------------------------*/
+
+/* Викликається з traceTASK_SWITCHED_IN: якщо задачу було витіснено на записі
+ * PENDSVSET з portYIELD(), повернення має відбутися на наступну інструкцію. */
+void vPortWokwiSkipYield( void )
+{
+    extern void * volatile pxCurrentTCB;
+    uint32_t * pulFrame = *( uint32_t ** ) pxCurrentTCB + 8;  /* після r4-r11 */
+    uint16_t * pusPC = ( uint16_t * ) pulFrame[ 6 ];
+
+    if( ( pulFrame[ 0 ] == 0xe000ed04UL ) && ( *pusPC == 0x6002U ) )
+    {
+        pulFrame[ 6 ] += 2U;
+    }
 }
 /*-----------------------------------------------------------*/
 

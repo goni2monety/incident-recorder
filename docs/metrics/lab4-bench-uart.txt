@@ -1,0 +1,62 @@
+Прошивка lab4 (FreeRTOS V11.1.0, ARM_CM3), Wokwi, автозапуск S1/S2/S3 після самоперевірки.
+Скриншоти: docs/lab_4/img/bench-s1.jpg, docs/lab_4/img/bench-s2-s3.jpg
+
+BENCH S1 done: window_us=6016624 load_pct=67 imu_missed=0 long_runs=0 rx_overruns=0 evt_lost=0
+STAT name=imu n=240 min_us=15997 avg_us=16017 max_us=16027
+STAT name=baro n=6 min_us=7854 avg_us=7856 max_us=7858
+STAT name=light n=60 min_us=167 avg_us=167 max_us=168
+STAT name=sdwrite n=0
+STAT name=imu_late n=240 min_us=1 avg_us=5 max_us=33
+STAT name=evt_latency n=0
+HIST imu_lateness_us: 240 0 0 0 0 0 0 0
+TASK name=bench runtime_us=85628 prio=2 stack_free_words=536
+TASK name=longop runtime_us=20310 prio=1 stack_free_words=234
+TASK name=IDLE runtime_us=2032110 prio=0 stack_free_words=118
+TASK name=imu runtime_us=3965416 prio=4 stack_free_words=310
+TASK name=light runtime_us=16138 prio=3 stack_free_words=164
+TASK name=baro runtime_us=46179 prio=3 stack_free_words=186
+TASK name=event runtime_us=0 prio=5 stack_free_words=104
+TASK name=cli runtime_us=0 prio=3 stack_free_words=168
+HEAP free=3168 min_ever_free=3168 total=13312
+TICKHOOK n=6359 max_us=8
+
+BENCH S2 done: window_us=12022329 load_pct=98 imu_missed=0 long_runs=1 rx_overruns=0 evt_lost=0
+STAT name=imu n=480 min_us=16015 avg_us=16037 max_us=16219
+STAT name=baro n=12 min_us=7840 avg_us=7840 max_us=7842
+STAT name=light n=120 min_us=167 avg_us=167 max_us=168
+STAT name=sdwrite n=1 min_us=8000278 avg_us=8000278 max_us=8000278
+STAT name=imu_late n=480 min_us=2 avg_us=7 max_us=162
+STAT name=evt_latency n=89 min_us=102 avg_us=102 max_us=103
+HIST imu_lateness_us: 475 5 0 0 0 0 0 0
+TASK name=bench runtime_us=107251 prio=2 stack_free_words=467
+TASK name=longop runtime_us=3739285 prio=1 stack_free_words=214
+TASK name=IDLE runtime_us=339546 prio=0 stack_free_words=118
+TASK name=imu runtime_us=7854709 prio=4 stack_free_words=302
+TASK name=light runtime_us=32247 prio=3 stack_free_words=164
+TASK name=baro runtime_us=92082 prio=3 stack_free_words=186
+TASK name=cli runtime_us=0 prio=3 stack_free_words=168
+TASK name=event runtime_us=9897 prio=5 stack_free_words=104
+HEAP free=3168 min_ever_free=3168 total=13312
+TICKHOOK n=12352 max_us=41
+
+BENCH S3 done: window_us=12018113 load_pct=100 imu_missed=0 long_runs=1 rx_overruns=0 evt_lost=0
+STAT name=imu n=480 min_us=16016 avg_us=16037 max_us=16219
+STAT name=baro n=12 min_us=7841 avg_us=7856 max_us=8022
+STAT name=light n=120 min_us=167 avg_us=167 max_us=168
+STAT name=sdwrite n=1 min_us=8374980 avg_us=8374980 max_us=8374980
+STAT name=imu_late n=480 min_us=1 avg_us=6 max_us=146
+STAT name=evt_latency n=88 min_us=102 avg_us=102 max_us=103
+HIST imu_lateness_us: 478 2 0 0 0 0 0 0
+TASK name=bench runtime_us=111912 prio=2 stack_free_words=466
+TASK name=longop runtime_us=4067186 prio=1 stack_free_words=214
+TASK name=IDLE runtime_us=8438 prio=0 stack_free_words=118
+TASK name=light runtime_us=32000 prio=3 stack_free_words=164
+TASK name=imu runtime_us=7853263 prio=4 stack_free_words=302
+TASK name=baro runtime_us=92154 prio=3 stack_free_words=182
+TASK name=cli runtime_us=0 prio=3 stack_free_words=168
+TASK name=event runtime_us=9793 prio=5 stack_free_words=104
+HEAP free=3168 min_ever_free=3168 total=13312
+TICKHOOK n=12371 max_us=41
+
+arm-none-eabi-size firmware.elf: text 38588, data 120, bss 16472
+  tasks.o 6522 / 244, queue.o 3163 / 0, list.o 136 / 0, port.o 666 / 13, heap_4.o 1051 / 13340 (Flash / RAM, Б)

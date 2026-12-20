@@ -83,17 +83,24 @@ typedef unsigned long    UBaseType_t;
 /*-----------------------------------------------------------*/
 
 /* Scheduler utilities. */
-#define portYIELD()                                     \
-    {                                                   \
-        /* Set a PendSV to request a context switch. */ \
-        portNVIC_INT_CTRL_REG = portNVIC_PENDSVSET_BIT; \
-                                                        \
-        /* Barriers are normally not required but do ensure the code is completely \
-         * within the specified behaviour for the architecture. */ \
-        __asm volatile ( "dsb" ::: "memory" );                     \
-        __asm volatile ( "isb" );                                  \
+/* Wokwi приймає PendSV одразу на інструкції запису в ICSR (навіть при
+ * PRIMASK = 1) і зберігає як адресу повернення саму цю інструкцію. Тому запис
+ * зроблено фіксованою 16-бітною командою "str r2, [r0]", яку
+ * vPortWokwiSkipYield() пропускає під час відновлення задачі. */
+#define portYIELD()                                                         \
+    {                                                                       \
+        __asm volatile ( "mrs r1, primask    \n"                            \
+                         "cpsid i            \n"                            \
+                         "ldr r0, =0xe000ed04\n"                            \
+                         "mov r2, #0x10000000\n"                            \
+                         "str r2, [r0]       \n"                            \
+                         "dsb                \n"                            \
+                         "msr primask, r1    \n"                            \
+                         "isb                \n"                            \
+                         ::: "r0", "r1", "r2", "memory" );                  \
     }
 
+void vPortWokwiSkipYield( void );
 #define portNVIC_INT_CTRL_REG     ( *( ( volatile uint32_t * ) 0xe000ed04 ) )
 #define portNVIC_PENDSVSET_BIT    ( 1UL << 28UL )
 #define portEND_SWITCHING_ISR( xSwitchRequired ) \

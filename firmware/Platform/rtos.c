@@ -42,10 +42,12 @@ static uint32_t last_mag = 1000U;
 static uint8_t auto_next = 1U;
 static TaskHandle_t h_event, h_cli;
 static uint32_t snap[MAXT], snap_idle;
+static TaskHandle_t snap_h[MAXT];
+static UBaseType_t snap_k;
 static uint32_t tick_hook_max, tick_hook_n;
 
 
-static void dbgc(char c) { while ((USART1->SR & USART_SR_TXE) == 0U) { } USART1->DR = (uint8_t)c; }
+static void raw_putc(char c) { while ((USART1->SR & USART_SR_TXE) == 0U) { } USART1->DR = (uint8_t)c; }
 
 /* мʼютекс на транзакцію I²C: драйвери з ЛР2 не змінювались */
 static int locked_xfer(void *ctx, uint8_t a, const uint8_t *tx, uint16_t ntx, uint8_t *rx, uint16_t nrx)
@@ -79,10 +81,10 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *h)
 /* тік ОС: HAL-час + генератор «подій» (як у ЛР3), ISR лише будить задачу event */
 void vApplicationTickHook(void)
 {
-  uint32_t t0 = perf_us();
+  uint32_t t0;
   BaseType_t w = pdFALSE;
-  HAL_IncTick();
-  if (tick_hook_n % 500U == 0U) { dbgc('k'); }
+  HAL_IncTick();          /* спочатку мс-лічильник, інакше perf_us() відстає на 1 мс */
+  t0 = perf_us();
   if (evt_gen != 0U && (int32_t)(t0 - evt_due) >= 0)
   {
     rnd = rnd * 1103515245U + 12345U;
@@ -99,8 +101,8 @@ void vApplicationTickHook(void)
   if (t0 > tick_hook_max && t0 < 1000U) { tick_hook_max = t0; }
 }
 void rtos_assert(const char *f, int l) { __asm volatile ("cpsid i"); printf("ASSERT %s:%d\r\n", f, l); for (;;) { } }
-void vApplicationStackOverflowHook(TaskHandle_t t, char *name) { (void)t; dbgc('!'); while (*name != 0) { dbgc(*name++); } for (;;) { } }
-void vApplicationMallocFailedHook(void) { dbgc('?'); for (;;) { } }
+void vApplicationStackOverflowHook(TaskHandle_t t, char *name) { (void)t; const char *m = "\r\nSTACK OVERFLOW "; while (*m != 0) { raw_putc(*m++); } while (*name != 0) { raw_putc(*name++); } for (;;) { } }
+void vApplicationMallocFailedHook(void) { const char *m = "\r\nMALLOC FAILED\r\n"; while (*m != 0) { raw_putc(*m++); } for (;;) { } }
 
 static void sd_write_block(void)
 {
@@ -132,7 +134,7 @@ static void imu_task(void *a)
       perf_add(&st_late, late);
       if (late > IMU_PERIOD_US) { imu_missed += late / IMU_PERIOD_US; due = now + IMU_PERIOD_US; }
     }
-    t0 = now; { static uint32_t ic; if (++ic % 10U == 0U) { dbgc('i'); } }
+    t0 = now;
     if (mpu6050_read_accel(&bus, MPU6050_ADDR, &ac) == BUS_OK) { last_mag = mpu6050_magnitude_mg(&ac); }
     (void)mpu6050_read_gyro(&bus, MPU6050_ADDR, &g);
     if (armed && (det_impact(last_mag, 3000U) || det_rotation(g.x, g.y, g.z, 300U))) { next_long = perf_us(); }
@@ -199,7 +201,8 @@ static void bench_start_run(uint8_t n, uint32_t sec)
   bench_start = perf_us(); bench_end = bench_start + sec * 1000000U;
   next_long = bench_start + 1000000U; evt_due = bench_start + 300000U;
   k = uxTaskGetSystemState(ts, MAXT, NULL);
-  for (i = 0U; i < k && i < MAXT; i++) { snap[i] = ts[i].ulRunTimeCounter; }
+  for (i = 0U; i < k && i < MAXT; i++) { snap[i] = ts[i].ulRunTimeCounter; snap_h[i] = ts[i].xHandle; }
+  snap_k = k;
   snap_idle = ulTaskGetIdleRunTimeCounter();
   long_on = (n >= 2U); evt_gen = (n >= 2U); bench = n;
   printf("BENCH S%u start: %lu s\r\n", n, (unsigned long)sec);
@@ -227,8 +230,10 @@ static void bench_report(uint32_t total)
   k = uxTaskGetSystemState(ts, MAXT, NULL);
   for (i = 0U; i < k && i < MAXT; i++)
   {
+    uint32_t base = 0U; UBaseType_t j;
+    for (j = 0U; j < snap_k; j++) { if (snap_h[j] == ts[i].xHandle) { base = snap[j]; } }
     printf("TASK name=%s runtime_us=%lu prio=%u stack_free_words=%u\r\n", ts[i].pcTaskName,
-           (unsigned long)(ts[i].ulRunTimeCounter - snap[i]), (unsigned)ts[i].uxCurrentPriority,
+           (unsigned long)(ts[i].ulRunTimeCounter - base), (unsigned)ts[i].uxCurrentPriority,
            (unsigned)ts[i].usStackHighWaterMark);
   }
   printf("HEAP free=%u min_ever_free=%u total=%u\r\n", (unsigned)xPortGetFreeHeapSize(),
@@ -248,7 +253,6 @@ static void bench_task(void *a)
     uint32_t t;
     vTaskDelay(pdMS_TO_TICKS(10));
     t = perf_us();
-    { static uint32_t hb; if (hb % 10U == 0U) { dbgc('b'); } if (++hb % 100U == 0U) { printf("HB t=%lu tick=%lu imu=%lu\r\n", (unsigned long)t, (unsigned long)xTaskGetTickCount(), (unsigned long)st_imu.count); } }
     if (bench != 0U && (int32_t)(t - bench_end) >= 0) { bench_report(t - bench_start); }
   }
 }

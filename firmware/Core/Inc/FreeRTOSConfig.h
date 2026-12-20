@@ -30,6 +30,7 @@ extern uint32_t perf_us_rt(void);
 #define portCONFIGURE_TIMER_FOR_RUN_TIME_STATS() do {} while (0)
 #define portGET_RUN_TIME_COUNTER_VALUE()        perf_us_rt()
 
+#define INCLUDE_xTaskGetSchedulerState          1
 #define INCLUDE_vTaskDelay                      1
 #define INCLUDE_vTaskDelayUntil                 1
 #define INCLUDE_uxTaskGetStackHighWaterMark     1
@@ -52,4 +53,6 @@ extern void rtos_assert(const char *f, int l);
 #define vPortSVCHandler    SVC_Handler
 #define xPortPendSVHandler PendSV_Handler
 #define xPortSysTickHandler SysTick_Handler
+void vPortWokwiSkipYield(void);
+#define traceTASK_SWITCHED_IN() vPortWokwiSkipYield()
 #endif

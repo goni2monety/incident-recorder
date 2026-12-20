@@ -10,7 +10,10 @@ extern uint32_t perf_us_rt(void);
 #define configUSE_IDLE_HOOK                     0
 #define configUSE_TICK_HOOK                     1
 #define configCPU_CLOCK_HZ                      (SystemCoreClock)
-#define configTICK_RATE_HZ                      ((TickType_t)1000)
+#ifndef RTOS_TICK_HZ
+#define RTOS_TICK_HZ 1000
+#endif
+#define configTICK_RATE_HZ                      ((TickType_t)RTOS_TICK_HZ)
 #define configMAX_PRIORITIES                    6
 #define configMINIMAL_STACK_SIZE                ((uint16_t)128)
 #define configTOTAL_HEAP_SIZE                   ((size_t)(13 * 1024))
@@ -32,6 +35,7 @@ extern uint32_t perf_us_rt(void);
 
 #define INCLUDE_xTaskGetSchedulerState          1
 #define INCLUDE_vTaskDelay                      1
+#define INCLUDE_vTaskDelete                     1
 #define INCLUDE_vTaskDelayUntil                 1
 #define INCLUDE_uxTaskGetStackHighWaterMark     1
 #define INCLUDE_xTaskGetIdleTaskHandle          1
@@ -52,7 +56,7 @@ extern void rtos_assert(const char *f, int l);
 
 #define vPortSVCHandler    SVC_Handler
 #define xPortPendSVHandler PendSV_Handler
-#define xPortSysTickHandler SysTick_Handler
+#define xPortSysTickHandler port_systick
 void vPortWokwiSkipYield(void);
 #define traceTASK_SWITCHED_IN() vPortWokwiSkipYield()
 #endif

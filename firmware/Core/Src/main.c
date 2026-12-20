@@ -110,14 +110,50 @@ static void I2C_Scan(void)
   printf("[I2C1] devices found: %u\r\n", (unsigned)found);
 }
 
+/* Register read with diagnostics and a fallback for simulators that do not
+ * support a repeated START: first HAL_I2C_Mem_Read, then write-register +
+ * separate read. After a failure the peripheral is re-initialised, otherwise the
+ * bus can stay busy and break every following transfer. */
+static void I2C_Recover(void)
+{
+  (void)HAL_I2C_DeInit(&hi2c1);
+  (void)HAL_I2C_Init(&hi2c1);
+}
+
+static HAL_StatusTypeDef I2C_ReadReg(uint8_t addr7, uint8_t reg, uint8_t *buf, uint16_t n)
+{
+  HAL_StatusTypeDef st = HAL_I2C_Mem_Read(&hi2c1, (uint16_t)(addr7 << 1), reg,
+                                          I2C_MEMADD_SIZE_8BIT, buf, n, 100U);
+  if (st == HAL_OK)
+  {
+    return st;
+  }
+  printf("[I2C1] 0x%02X reg 0x%02X: Mem_Read failed (status=%d, error=0x%lX)\r\n",
+         addr7, reg, (int)st, (unsigned long)HAL_I2C_GetError(&hi2c1));
+  I2C_Recover();
+
+  st = HAL_I2C_Master_Transmit(&hi2c1, (uint16_t)(addr7 << 1), &reg, 1U, 100U);
+  if (st == HAL_OK)
+  {
+    st = HAL_I2C_Master_Receive(&hi2c1, (uint16_t)(addr7 << 1), buf, n, 100U);
+  }
+  printf("[I2C1] 0x%02X reg 0x%02X: write+read fallback %s (status=%d, error=0x%lX)\r\n",
+         addr7, reg, st == HAL_OK ? "OK" : "failed", (int)st,
+         (unsigned long)HAL_I2C_GetError(&hi2c1));
+  if (st != HAL_OK)
+  {
+    I2C_Recover();
+  }
+  return st;
+}
+
 static void I2C_Probe_MPU6050(void)
 {
   uint8_t id = 0U;
   uint8_t zero = 0U;
   uint8_t raw[6];
 
-  if (HAL_I2C_Mem_Read(&hi2c1, I2C_ADDR_MPU6050 << 1, MPU6050_REG_WHOAMI,
-                       I2C_MEMADD_SIZE_8BIT, &id, 1U, 20U) != HAL_OK)
+  if (I2C_ReadReg(I2C_ADDR_MPU6050, MPU6050_REG_WHOAMI, &id, 1U) != HAL_OK)
   {
     report("MPU6050", "no answer on I2C 0x68", 0);
     return;
@@ -127,9 +163,8 @@ static void I2C_Probe_MPU6050(void)
 
   /* leave sleep mode and read one accelerometer sample (+-2 g, 16384 LSB/g) */
   if (HAL_I2C_Mem_Write(&hi2c1, I2C_ADDR_MPU6050 << 1, MPU6050_REG_PWR1,
-                        I2C_MEMADD_SIZE_8BIT, &zero, 1U, 20U) == HAL_OK &&
-      HAL_I2C_Mem_Read(&hi2c1, I2C_ADDR_MPU6050 << 1, MPU6050_REG_ACCEL,
-                       I2C_MEMADD_SIZE_8BIT, raw, 6U, 20U) == HAL_OK)
+                        I2C_MEMADD_SIZE_8BIT, &zero, 1U, 100U) == HAL_OK &&
+      I2C_ReadReg(I2C_ADDR_MPU6050, MPU6050_REG_ACCEL, raw, 6U) == HAL_OK)
   {
     int16_t ax = (int16_t)((raw[0] << 8) | raw[1]);
     int16_t ay = (int16_t)((raw[2] << 8) | raw[3]);
@@ -147,8 +182,7 @@ static void I2C_Probe_BMP180(void)
 {
   uint8_t id = 0U;
 
-  if (HAL_I2C_Mem_Read(&hi2c1, I2C_ADDR_BMP180 << 1, BMP180_REG_CHIPID,
-                       I2C_MEMADD_SIZE_8BIT, &id, 1U, 20U) != HAL_OK)
+  if (I2C_ReadReg(I2C_ADDR_BMP180, BMP180_REG_CHIPID, &id, 1U) != HAL_OK)
   {
     report("BMP180", "no answer on I2C 0x77", 0);
     return;
@@ -166,10 +200,16 @@ static uint8_t SD_Xfer(uint8_t out)
 }
 
 /* sends a command frame, returns R1 (0xFF = no answer); r7 gets 4 extra bytes */
+static uint8_t sd_dbg[10];     /* raw bytes read while waiting for R1 (diagnostics) */
+
 static uint8_t SD_Cmd(uint8_t cmd, uint32_t arg, uint8_t crc, uint8_t *r7)
 {
   uint8_t r1 = 0xFFU;
 
+  for (uint8_t i = 0U; i < sizeof(sd_dbg); i++)
+  {
+    sd_dbg[i] = 0xEEU;       /* marker: byte not read */
+  }
   (void)SD_Xfer(0xFFU);
   (void)SD_Xfer((uint8_t)(0x40U | cmd));
   (void)SD_Xfer((uint8_t)(arg >> 24));
@@ -181,6 +221,7 @@ static uint8_t SD_Cmd(uint8_t cmd, uint32_t arg, uint8_t crc, uint8_t *r7)
   for (uint8_t i = 0U; i < 10U && r1 == 0xFFU; i++)
   {
     r1 = SD_Xfer(0xFFU);
+    sd_dbg[i] = r1;
   }
   if (r7 != NULL && r1 != 0xFFU)
   {
@@ -206,8 +247,20 @@ static void SPI_Probe_SD(void)
     (void)SD_Xfer(0xFFU);
   }
 
+  {
+    uint8_t idle[4];
+    for (uint8_t i = 0U; i < 4U; i++)
+    {
+      idle[i] = SD_Xfer(0xFFU);
+    }
+    printf("[SPI1] MISO with CS high: %02X %02X %02X %02X\r\n", idle[0], idle[1], idle[2], idle[3]);
+  }
+
   HAL_GPIO_WritePin(SD_CS_GPIO_Port, SD_CS_Pin, GPIO_PIN_RESET);
   r1 = SD_Cmd(0U, 0U, 0x95U, NULL);                 /* CMD0: GO_IDLE_STATE */
+  printf("[SPI1] CMD0 raw bytes while waiting for R1: %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X\r\n",
+         sd_dbg[0], sd_dbg[1], sd_dbg[2], sd_dbg[3], sd_dbg[4],
+         sd_dbg[5], sd_dbg[6], sd_dbg[7], sd_dbg[8], sd_dbg[9]);
   printf("[SPI1] CMD0 -> R1 = 0x%02X (expected 0x01 = idle)\r\n", r1);
   report("SD_CMD0", "SPI-mode reset", r1 == 0x01U);
 

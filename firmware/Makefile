@@ -31,6 +31,10 @@ C_SOURCES =  \
 Core/Src/main.c \
 Core/Src/stm32f1xx_it.c \
 Core/Src/stm32f1xx_hal_msp.c \
+Platform/bus_i2c_hal.c \
+Devices/mpu6050.c \
+Devices/bmp180.c \
+App/incident.c \
 $(HAL)/stm32f1xx_hal_gpio_ex.c \
 $(HAL)/stm32f1xx_hal_adc.c \
 $(HAL)/stm32f1xx_hal_adc_ex.c \
@@ -50,6 +54,9 @@ $(HAL)/stm32f1xx_hal_uart.c \
 Core/Src/system_stm32f1xx.c \
 Core/Src/sysmem.c \
 Core/Src/syscalls.c
+
+# власний код проєкту збирається з -Wextra (вендорський HAL — без)
+OWN_OBJS = $(addprefix $(BUILD_DIR)/,main.o bus_i2c_hal.o mpu6050.o bmp180.o incident.o)
 
 # ASM sources
 ASM_SOURCES =  \
@@ -93,6 +100,9 @@ AS_INCLUDES =
 
 C_INCLUDES =  \
 -ICore/Inc \
+-IPlatform \
+-IDevices \
+-IApp \
 -IDrivers/STM32F1xx_HAL_Driver/Inc \
 -IDrivers/STM32F1xx_HAL_Driver/Inc/Legacy \
 -IDrivers/CMSIS/Device/ST/STM32F1xx/Include \
@@ -131,6 +141,8 @@ vpath %.c $(sort $(dir $(C_SOURCES)))
 # list of ASM program objects
 OBJECTS += $(addprefix $(BUILD_DIR)/,$(notdir $(ASM_SOURCES:.s=.o)))
 vpath %.s $(sort $(dir $(ASM_SOURCES)))
+
+$(OWN_OBJS): CFLAGS += -Wextra
 
 $(BUILD_DIR)/%.o: %.c Makefile | $(BUILD_DIR)
 	$(CC) -c $(CFLAGS) -Wa,-a,-ad,-alms=$(BUILD_DIR)/$(notdir $(<:.c=.lst)) $< -o $@

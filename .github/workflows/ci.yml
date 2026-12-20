@@ -1,0 +1,22 @@
+name: ci
+on:
+  push:
+    branches: [main, lab1, lab2, lab3, lab4, lab5]
+  pull_request:
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Залежності шарів і хостові тести
+        run: make test
+      - name: Мутаційна перевірка
+        run: bash scripts/mutation-check.sh
+  firmware-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Встановити arm-none-eabi-gcc
+        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi
+      - name: Збірка прошивки
+        run: make local

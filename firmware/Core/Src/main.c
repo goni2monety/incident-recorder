@@ -24,6 +24,11 @@
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
 #include <stdint.h>
+#include "bus.h"
+#include "bus_i2c_hal.h"
+#include "mpu6050.h"
+#include "bmp180.h"
+#include "incident.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -33,12 +38,6 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-#define I2C_ADDR_MPU6050   0x68U   /* AD0 = GND                              */
-#define I2C_ADDR_BMP180    0x77U
-#define MPU6050_REG_WHOAMI 0x75U   /* expected value 0x68                    */
-#define MPU6050_REG_PWR1   0x6BU   /* PWR_MGMT_1: write 0 to leave sleep     */
-#define MPU6050_REG_ACCEL  0x3BU   /* ACCEL_XOUT_H ... ACCEL_ZOUT_L          */
-#define BMP180_REG_CHIPID  0xD0U   /* expected value 0x55                    */
 #define VDDA_MV            3300U
 /* USER CODE END PD */
 
@@ -110,67 +109,23 @@ static void I2C_Scan(void)
   printf("[I2C1] devices found: %u\r\n", (unsigned)found);
 }
 
-/* Register read with diagnostics and a fallback for simulators that do not
- * support a repeated START: first HAL_I2C_Mem_Read, then write-register +
- * separate read. After a failure the peripheral is re-initialised, otherwise the
- * bus can stay busy and break every following transfer. */
-static void I2C_Recover(void)
+/* ---- Пристрої на I2C1: драйвери з шару Devices, шина — з Platform --------- */
+static void I2C_Probe_MPU6050(const i2c_bus_t *bus)
 {
-  (void)HAL_I2C_DeInit(&hi2c1);
-  (void)HAL_I2C_Init(&hi2c1);
-}
+  int rc = mpu6050_probe(bus, MPU6050_ADDR);
+  mpu6050_raw_t a;
 
-static HAL_StatusTypeDef I2C_ReadReg(uint8_t addr7, uint8_t reg, uint8_t *buf, uint16_t n)
-{
-  HAL_StatusTypeDef st = HAL_I2C_Mem_Read(&hi2c1, (uint16_t)(addr7 << 1), reg,
-                                          I2C_MEMADD_SIZE_8BIT, buf, n, 100U);
-  if (st == HAL_OK)
+  printf("[MPU6050] WHO_AM_I check -> %d (0 = OK, expected id 0x%02X)\r\n", rc, MPU6050_WHO_AM_I_VAL);
+  report("MPU6050", "WHO_AM_I", rc == BUS_OK);
+  if (rc != BUS_OK)
   {
-    return st;
-  }
-  printf("[I2C1] 0x%02X reg 0x%02X: Mem_Read failed (status=%d, error=0x%lX)\r\n",
-         addr7, reg, (int)st, (unsigned long)HAL_I2C_GetError(&hi2c1));
-  I2C_Recover();
-
-  st = HAL_I2C_Master_Transmit(&hi2c1, (uint16_t)(addr7 << 1), &reg, 1U, 100U);
-  if (st == HAL_OK)
-  {
-    st = HAL_I2C_Master_Receive(&hi2c1, (uint16_t)(addr7 << 1), buf, n, 100U);
-  }
-  printf("[I2C1] 0x%02X reg 0x%02X: write+read fallback %s (status=%d, error=0x%lX)\r\n",
-         addr7, reg, st == HAL_OK ? "OK" : "failed", (int)st,
-         (unsigned long)HAL_I2C_GetError(&hi2c1));
-  if (st != HAL_OK)
-  {
-    I2C_Recover();
-  }
-  return st;
-}
-
-static void I2C_Probe_MPU6050(void)
-{
-  uint8_t id = 0U;
-  uint8_t zero = 0U;
-  uint8_t raw[6];
-
-  if (I2C_ReadReg(I2C_ADDR_MPU6050, MPU6050_REG_WHOAMI, &id, 1U) != HAL_OK)
-  {
-    report("MPU6050", "no answer on I2C 0x68", 0);
     return;
   }
-  printf("[MPU6050] WHO_AM_I = 0x%02X (expected 0x68)\r\n", id);
-  report("MPU6050", "WHO_AM_I", id == 0x68U);
-
-  /* leave sleep mode and read one accelerometer sample (+-2 g, 16384 LSB/g) */
-  if (HAL_I2C_Mem_Write(&hi2c1, I2C_ADDR_MPU6050 << 1, MPU6050_REG_PWR1,
-                        I2C_MEMADD_SIZE_8BIT, &zero, 1U, 100U) == HAL_OK &&
-      I2C_ReadReg(I2C_ADDR_MPU6050, MPU6050_REG_ACCEL, raw, 6U) == HAL_OK)
+  if (mpu6050_wake(bus, MPU6050_ADDR) == BUS_OK && mpu6050_read_accel(bus, MPU6050_ADDR, &a) == BUS_OK)
   {
-    int16_t ax = (int16_t)((raw[0] << 8) | raw[1]);
-    int16_t ay = (int16_t)((raw[2] << 8) | raw[3]);
-    int16_t az = (int16_t)((raw[4] << 8) | raw[5]);
-    printf("[MPU6050] accel raw: x=%d y=%d z=%d  (~%ld mg on Z)\r\n",
-           ax, ay, az, ((long)az * 1000L) / 16384L);
+    uint32_t mag = mpu6050_magnitude_mg(&a);
+    printf("[MPU6050] accel raw: x=%d y=%d z=%d  |a| = %lu mg\r\n", a.x, a.y, a.z, (unsigned long)mag);
+    report("MPU6050_G", "|a| within 1 g +-10 %", mag > 900U && mag < 1100U);
   }
   else
   {
@@ -178,17 +133,28 @@ static void I2C_Probe_MPU6050(void)
   }
 }
 
-static void I2C_Probe_BMP180(void)
+static void I2C_Probe_BMP180(const i2c_bus_t *bus)
 {
-  uint8_t id = 0U;
+  int rc = bmp180_probe(bus, BMP180_ADDR);
+  bmp180_calib_t cal;
+  int32_t ut, b5;
 
-  if (I2C_ReadReg(I2C_ADDR_BMP180, BMP180_REG_CHIPID, &id, 1U) != HAL_OK)
+  printf("[BMP180] CHIP_ID check -> %d (0 = OK, expected id 0x%02X)\r\n", rc, BMP180_CHIP_ID_VAL);
+  report("BMP180", "CHIP_ID", rc == BUS_OK);
+  if (rc != BUS_OK)
   {
-    report("BMP180", "no answer on I2C 0x77", 0);
     return;
   }
-  printf("[BMP180] CHIP_ID = 0x%02X (expected 0x55)\r\n", id);
-  report("BMP180", "CHIP_ID", id == 0x55U);
+  rc = bmp180_read_calib(bus, BMP180_ADDR, &cal);
+  if (rc == BUS_OK && bmp180_read_ut(bus, BMP180_ADDR, &ut) == BUS_OK)
+  {
+    int32_t t10 = bmp180_temperature_x10(&cal, ut, &b5);
+    printf("[BMP180] UT = %ld -> T = %ld.%ld C\r\n", (long)ut, (long)(t10 / 10), (long)(t10 % 10 < 0 ? -(t10 % 10) : t10 % 10));
+  }
+  else
+  {
+    printf("[BMP180] calibration/temperature not available (rc = %d)\r\n", rc);
+  }
 }
 
 /* ---- SPI + microSD in SPI mode ------------------------------------------ */
@@ -388,8 +354,11 @@ int main(void)
   report("UART1", "USART1 115200 8N1", 1);
 
   I2C_Scan();
-  I2C_Probe_MPU6050();
-  I2C_Probe_BMP180();
+  {
+    i2c_bus_t bus = platform_i2c1_bus();
+    I2C_Probe_MPU6050(&bus);
+    I2C_Probe_BMP180(&bus);
+  }
   SPI_Probe_SD();
 
   {
@@ -406,7 +375,11 @@ int main(void)
   uint32_t next_tick_ms = HAL_GetTick() + 1000U;
   uint32_t seconds = 0U;
   GPIO_PinState btn_prev = GPIO_PIN_SET;     /* pull-up: released = 1 */
-  uint8_t armed = 0U;
+  incident_t inc;
+  i2c_bus_t i2c_bus = platform_i2c1_bus();
+  uint32_t next_sample_ms = HAL_GetTick() + 100U;
+
+  incident_init(&inc, 500U);          /* поріг: відхилення |a| від 1 g на 500 мг */
 
   while (1)
   {
@@ -417,15 +390,29 @@ int main(void)
     GPIO_PinState btn = HAL_GPIO_ReadPin(BTN_ARM_GPIO_Port, BTN_ARM_Pin);
     if (btn_prev == GPIO_PIN_SET && btn == GPIO_PIN_RESET)
     {
-      armed ^= 1U;
+      (void)incident_toggle_arm(&inc);
       HAL_GPIO_WritePin(LED_EVENT_GPIO_Port, LED_EVENT_Pin,
-                        armed ? GPIO_PIN_SET : GPIO_PIN_RESET);
+                        inc.armed ? GPIO_PIN_SET : GPIO_PIN_RESET);
       printf("[BTN] PB12 pressed -> %s (t = %lu ms)\r\n",
-             armed ? "ARMED" : "DISARMED", HAL_GetTick());
+             inc.armed ? "ARMED" : "DISARMED", HAL_GetTick());
       HAL_Delay(30U);                        /* simple debounce */
       btn = HAL_GPIO_ReadPin(BTN_ARM_GPIO_Port, BTN_ARM_Pin);
     }
     btn_prev = btn;
+
+    /* на охороні: акселерометр опитується кожні 100 мс */
+    if (inc.armed && (int32_t)(HAL_GetTick() - next_sample_ms) >= 0)
+    {
+      mpu6050_raw_t a;
+      next_sample_ms += 100U;
+      if (mpu6050_read_accel(&i2c_bus, MPU6050_ADDR, &a) == BUS_OK &&
+          incident_update(&inc, mpu6050_magnitude_mg(&a)) == INC_IMPACT)
+      {
+        printf("[EVENT] IMPACT |a| = %lu mg (event #%lu, t = %lu ms)\r\n",
+               (unsigned long)mpu6050_magnitude_mg(&a), (unsigned long)inc.events,
+               (unsigned long)HAL_GetTick());
+      }
+    }
 
     if ((int32_t)(HAL_GetTick() - next_tick_ms) >= 0)
     {
@@ -436,7 +423,7 @@ int main(void)
       if (ADC_ReadLight(&raw, &mv))
       {
         printf("tick %lu  | light ADC = %lu (%lu mV) | %s\r\n",
-               seconds, raw, mv, armed ? "armed" : "disarmed");
+               seconds, raw, mv, inc.armed ? "armed" : "disarmed");
       }
       else
       {

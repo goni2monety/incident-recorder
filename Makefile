@@ -54,3 +54,22 @@ monitor:
 sim-test: build
 	wokwi-cli --scenario test/lab1.test.yaml --timeout 20000 \
 		--serial-log-file $(SERIAL_LOG) .
+
+# ---- ЛР2: хостові тести і перевірка залежностей шарів (без плати) ----------
+TEST_SRC = tests/test_main.c firmware/Devices/mpu6050.c firmware/Devices/bmp180.c firmware/App/incident.c
+TEST_INC = -Ifirmware/Devices -Ifirmware/App
+TEST_CFLAGS = -std=c11 -Wall -Wextra -Werror -g
+
+.PHONY: test check-deps coverage
+check-deps:
+	bash scripts/check-deps.sh
+
+test: check-deps
+	mkdir -p build
+	gcc $(TEST_CFLAGS) $(TEST_INC) $(TEST_SRC) -o build/tests
+	./build/tests
+
+coverage:
+	rm -rf build/cov && mkdir -p build/cov
+	gcc $(TEST_CFLAGS) --coverage $(TEST_INC) $(TEST_SRC) -o build/cov/tests
+	cd build/cov && ./tests && for f in mpu6050 bmp180 incident; do gcov -b -o . tests-$$f.gcda 2>/dev/null | grep -A3 "File '.*$$f.c'"; done

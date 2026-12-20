@@ -261,4 +261,6 @@ PRD винесено в `docs/PRD.md`: загальна ідея, 13 функц�
 9. Репозиторій іншої команди з тією ж темою (еталон структури звіту, Docker/Makefile і PRD) — <https://github.com/Krendelyky/System-Programming-Labs>.
 
 
+Google Drive: <https://drive.google.com/drive/folders/1rKyfdrVmoH08bZbjrzL9mSfJBX77e8Ss>
+
 GitHub: https://github.com/goni2monety/incident-recorder (Pull Request: https://github.com/goni2monety/incident-recorder/pull/1)

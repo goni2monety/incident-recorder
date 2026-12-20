@@ -235,7 +235,7 @@ void vPortSVCHandler( void )
         "   msr psp, r0                     \n" /* Restore the task stack pointer. */
         "   isb                             \n"
         "   mov r0, #0                      \n"
-        "   msr basepri, r0                 \n"
+        "   msr primask, r0                 \n"
         "   orr r14, #0xd                   \n"
         "   bx r14                          \n"
         "                                   \n"
@@ -264,7 +264,7 @@ static void prvPortStartFirstTask( void )
         " ldmia r0!, {r4-r11}   \n"
         " msr psp, r0           \n"
         " mov r0, #0            \n"
-        " msr basepri, r0       \n"
+        " msr primask, r0       \n"
         " mov r1, #2            \n"
         " msr control, r1       \n"
         " isb                   \n"
@@ -486,11 +486,10 @@ void xPortPendSVHandler( void )
         "   str r0, [r2]                        \n" /* Save the new top of stack into the first member of the TCB. */
         "                                       \n"
         "   stmdb sp!, {r3, r14}                \n"
-        "   mov r0, %0                          \n"
-        "   msr basepri, r0                     \n"
+        "   cpsid i                             \n"
         "   bl vTaskSwitchContext               \n"
         "   mov r0, #0                          \n"
-        "   msr basepri, r0                     \n"
+        "   msr primask, r0                     \n"
         "   ldmia sp!, {r3, r14}                \n"
         "                                       \n" /* Restore the context, including the critical nesting count. */
         "   ldr r1, [r3]                        \n"

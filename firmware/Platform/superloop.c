@@ -41,6 +41,7 @@ static uint32_t last_mag = 1000;
 static uint8_t bench;
 static uint32_t bench_end, bench_start, next_long, next_evt, rnd = 12345U;
 static uint32_t long_runs;
+static uint8_t long_on;
 static uint8_t auto_next = 1U;      /* після старту автоматично S1, S2, S3 по черзі */
 
 /* ---- UART RX: переривання + кільцевий буфер ------------------------------ */
@@ -124,8 +125,8 @@ static void bench_report(uint32_t total_us)
   printf("HIST imu_lateness_us:");
   for (i = 0U; i < PERF_BINS; i++) { printf(" %lu", (unsigned long)st_late.hist[i]); }
   printf("\r\n");
-  bench = 0U;
-  if (auto_next != 0U && auto_next < 3U) { auto_next++; bench_start_run(auto_next, 10U); }
+  bench = 0U; long_on = 0U;
+  if (auto_next != 0U && auto_next < 3U) { auto_next++; bench_start_run(auto_next, 20U); }
   else { auto_next = 0U; }
 }
 
@@ -137,7 +138,8 @@ static void bench_start_run(uint8_t n, uint32_t sec)
   busy_us = 0U; imu_missed = 0U; long_runs = 0U; evt_pending = 0U;
   bench = n; armed = (n >= 2U);
   bench_start = perf_us(); bench_end = bench_start + sec * 1000000U;
-  next_long = (n == 2U) ? bench_start + 3000000U : (n == 3U) ? bench_start + 500000U : 0xFFFFFFFFU;
+  long_on = (n >= 2U);
+  next_long = bench_start + 1000000U;
   next_evt = bench_start + 300000U;
   printf("BENCH S%u start: %lu s\r\n", n, (unsigned long)sec);
 }
@@ -176,7 +178,7 @@ void superloop_run(void)
   uint32_t imu_next = perf_us() + IMU_PERIOD_US, light_next = perf_us() + LIGHT_PERIOD_US;
   uint32_t baro_next = perf_us() + BARO_PERIOD_US, t, t0, d, now;
   superloop_init();
-  printf("AUTO: S1, S2, S3 по 10 с; далі CLI: bench 1|2|3, arm, disarm\r\n");
+  printf("AUTO: S1 10 с, S2 і S3 по 20 с; далі CLI: bench 1|2|3, arm, disarm\r\n");
   bench_start_run(1U, 10U);
   for (;;)
   {
@@ -209,9 +211,9 @@ void superloop_run(void)
       perf_add(&st_evt, perf_us() - evt_t);
     }
     now = perf_us();
-    if (bench != 0U && (int32_t)(now - next_long) >= 0)   /* довга операція */
+    if (long_on && (int32_t)(now - next_long) >= 0)   /* довга операція */
     {
-      next_long = (bench == 2U) ? now + 3000000U : (bench == 3U) ? now + 1000000U : 0xFFFFFFFFU;
+      next_long = now + ((bench == 2U) ? 5000000U : 1000000U);   /* S3: після кожного запису одразу наступний через 1 с */
       t0 = perf_us(); sd_write_block(); d = perf_us() - t0; perf_add(&st_long, d); busy_us += d; long_runs++;
     }
     if (bench >= 2U && (int32_t)(perf_us() - next_evt) >= 0)  /* подія в довільний момент */

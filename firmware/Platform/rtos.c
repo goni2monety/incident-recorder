@@ -275,10 +275,12 @@ static void bench_report(uint32_t total)
 
 /* ---------- сценарії, специфічні для ОС ---------- */
 static void busy_us(uint32_t us) { uint32_t t0 = perf_us(); while ((perf_us() - t0) < us) { } }
-static void inv_low(void *a)  { (void)a; xSemaphoreTake(os_lock, portMAX_DELAY); busy_us(40000U); xSemaphoreGive(os_lock); l_done = 1U; vTaskDelete(NULL); }
-static void inv_high(void *a) { uint32_t t0 = perf_us(); (void)a; xSemaphoreTake(os_lock, portMAX_DELAY); h_wait_us = perf_us() - t0; xSemaphoreGive(os_lock); h_done = 1U; vTaskDelete(NULL); }
-static void inv_mid(void *a)  { (void)a; busy_us(150000U); m_done = 1U; vTaskDelete(NULL); }
-static void hog(void *a)      { (void)a; busy_us(300000U); vTaskDelete(NULL); }
+/* тимчасові задачі не видаляють себе самі: їх видаляє bench, і памʼять повертається одразу */
+static void park(void)        { for (;;) { vTaskDelay(portMAX_DELAY); } }
+static void inv_low(void *a)  { (void)a; xSemaphoreTake(os_lock, portMAX_DELAY); busy_us(40000U); xSemaphoreGive(os_lock); l_done = 1U; park(); }
+static void inv_high(void *a) { uint32_t t0 = perf_us(); (void)a; xSemaphoreTake(os_lock, portMAX_DELAY); h_wait_us = perf_us() - t0; xSemaphoreGive(os_lock); h_done = 1U; park(); }
+static void inv_mid(void *a)  { (void)a; busy_us(150000U); m_done = 1U; park(); }
+static void hog(void *a)      { (void)a; busy_us(300000U); park(); }
 static void q_consumer(void *a)
 {
   uint32_t v; (void)a;
@@ -296,7 +298,7 @@ static void ping(void *a)
     if (d < cs_min) { cs_min = d; }
     if (d < 200U) { cs_sum += d; cs_n++; }       /* без витіснень задачею imu */
   }
-  vTaskDelete(h_pong); h_ping = NULL; vTaskDelete(NULL);
+  h_ping = NULL; park();
 }
 static void overflow_fn(void) { volatile uint32_t buf[96]; uint32_t i; for (i = 0U; i < 96U; i++) { buf[i] = i; } (void)buf[95]; }
 static void ovf_task(void *a) { (void)a; for (;;) { overflow_fn(); vTaskDelay(1); } }
@@ -309,21 +311,25 @@ static void os_scenarios(void)
   {
     if (k == 0U) { os_lock = xSemaphoreCreateMutex(); }
     else { os_lock = xSemaphoreCreateBinary(); (void)xSemaphoreGive(os_lock); }
+    TaskHandle_t hl, hh, hm;
     l_done = h_done = m_done = 0U; h_wait_us = 0U;
-    xTaskCreate(inv_low, "L", 96, NULL, 1, NULL);
+    xTaskCreate(inv_low, "L", 96, NULL, 1, &hl);
     vTaskDelay(pdMS_TO_TICKS(5));
-    xTaskCreate(inv_high, "H", 96, NULL, 5, NULL);
-    xTaskCreate(inv_mid, "M", 96, NULL, 4, NULL);
+    xTaskCreate(inv_high, "H", 96, NULL, 5, &hh);
+    xTaskCreate(inv_mid, "M", 96, NULL, 4, &hm);
     while (h_done == 0U || m_done == 0U || l_done == 0U) { vTaskDelay(pdMS_TO_TICKS(10)); }
-    vTaskDelay(pdMS_TO_TICKS(100));            /* idle звільняє памʼять видалених задач */
+    vTaskDelete(hl); vTaskDelete(hh); vTaskDelete(hm);
     vSemaphoreDelete(os_lock);
-    printf("OS1 inversion lock=%s h_wait_us=%lu (L тримає 40 мс, M займає 150 мс)\r\n", (k == 0U) ? "mutex" : "binsem", (unsigned long)h_wait_us);
+    printf("OS1 inversion lock=%s h_wait_us=%lu (L тримає 40 мс, M займає 150 мс) heap_free=%u\r\n", (k == 0U) ? "mutex" : "binsem",
+           (unsigned long)h_wait_us, (unsigned)xPortGetFreeHeapSize());
   }
   /* 3. голодування */
   i0 = imu_runs; l0 = light_runs; idle0 = ulTaskGetIdleRunTimeCounter(); t0 = perf_us();
-  xTaskCreate(hog, "hog", 96, NULL, 5, NULL);
+  { TaskHandle_t hg;
+  xTaskCreate(hog, "hog", 96, NULL, 5, &hg);
   vTaskDelay(pdMS_TO_TICKS(20));
   while ((perf_us() - t0) < 300000U) { vTaskDelay(pdMS_TO_TICKS(10)); }
+  vTaskDelete(hg); }
   printf("OS3 starvation hog_prio=5 window_us=%lu imu_runs=%lu (очікувано 12) light_runs=%lu (очікувано 3) idle_us=%lu\r\n",
          (unsigned long)(perf_us() - t0), (unsigned long)(imu_runs - i0), (unsigned long)(light_runs - l0),
          (unsigned long)(ulTaskGetIdleRunTimeCounter() - idle0));
@@ -336,8 +342,8 @@ static void os_scenarios(void)
     q_gen = 1U; vTaskDelay(pdMS_TO_TICKS(500)); q_gen = 0U;
     vTaskDelay(pdMS_TO_TICKS(50));
     vTaskDelete(hc);
-    printf("OS4 queue len=4 period_ms=2 work_ms=5 window_ms=500 sent=%lu failed=%lu consumed=%lu\r\n",
-           (unsigned long)q_sent, (unsigned long)q_fail, (unsigned long)q_used);
+    printf("OS4 queue len=4 period_ms=2 work_ms=5 window_ms=500 sent=%lu failed=%lu consumed=%lu heap_free=%u\r\n",
+           (unsigned long)q_sent, (unsigned long)q_fail, (unsigned long)q_used, (unsigned)xPortGetFreeHeapSize());
     vQueueDelete(os_q); os_q = NULL;
   }
   vTaskDelay(pdMS_TO_TICKS(50));
@@ -353,8 +359,9 @@ static void os_scenarios(void)
   /* вартість перемикання контексту: обмін сповіщеннями двох задач */
   xTaskCreate(pong, "pong", 96, NULL, 3, &h_pong);
   xTaskCreate(ping, "ping", 96, NULL, 3, &h_ping);
+  { TaskHandle_t hp = h_ping;
   while (h_ping != NULL) { vTaskDelay(pdMS_TO_TICKS(20)); }
-  vTaskDelay(pdMS_TO_TICKS(20));
+  vTaskDelete(hp); vTaskDelete(h_pong); }
   printf("CTXSW roundtrips=%lu min_roundtrip_us=%lu avg_roundtrip_us=%lu (одне перемикання ≈ половина)\r\n",
          (unsigned long)cs_n, (unsigned long)cs_min, (unsigned long)(cs_n ? cs_sum / cs_n : 0U));
   printf("TICKISR n=%lu avg_us=%lu max_us=%lu tick_hz=%u\r\n", (unsigned long)tick_isr_n,

@@ -192,14 +192,49 @@ static void I2C_Probe_BMP180(void)
 }
 
 /* ---- SPI + microSD in SPI mode ------------------------------------------ */
+static uint8_t sd_bitbang;     /* 1 = software SPI on the same pins (fallback) */
+
+/* Software SPI mode 0, MSB first. Used when the simulator's SPI peripheral model
+ * does not return data from the card; the pins and the card protocol are the same. */
+static void SD_BitBangInit(void)
+{
+  GPIO_InitTypeDef g = {0};
+  (void)HAL_SPI_DeInit(&hspi1);
+  g.Pin = GPIO_PIN_5 | GPIO_PIN_7;               /* SCK, MOSI */
+  g.Mode = GPIO_MODE_OUTPUT_PP;
+  g.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(GPIOA, &g);
+  g.Pin = GPIO_PIN_6;                            /* MISO */
+  g.Mode = GPIO_MODE_INPUT;
+  g.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(GPIOA, &g);
+  HAL_GPIO_WritePin(GPIOA, GPIO_PIN_5, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOA, GPIO_PIN_7, GPIO_PIN_SET);
+  sd_bitbang = 1U;
+}
+
 static uint8_t SD_Xfer(uint8_t out)
 {
   uint8_t in = 0xFFU;
+  if (sd_bitbang != 0U)
+  {
+    in = 0U;
+    for (uint8_t bit = 0U; bit < 8U; bit++)
+    {
+      HAL_GPIO_WritePin(GPIOA, GPIO_PIN_7, (out & 0x80U) ? GPIO_PIN_SET : GPIO_PIN_RESET);
+      out = (uint8_t)(out << 1);
+      for (volatile uint32_t d = 0U; d < 200U; d++) { }   /* ~100 kHz */
+      HAL_GPIO_WritePin(GPIOA, GPIO_PIN_5, GPIO_PIN_SET);
+      in = (uint8_t)((in << 1) | (HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_6) == GPIO_PIN_SET ? 1U : 0U));
+      for (volatile uint32_t d = 0U; d < 200U; d++) { }
+      HAL_GPIO_WritePin(GPIOA, GPIO_PIN_5, GPIO_PIN_RESET);
+    }
+    return in;
+  }
   (void)HAL_SPI_TransmitReceive(&hspi1, &out, &in, 1U, 10U);
   return in;
 }
 
-/* sends a command frame, returns R1 (0xFF = no answer); r7 gets 4 extra bytes */
 static uint8_t sd_dbg[10];     /* raw bytes read while waiting for R1 (diagnostics) */
 
 static uint8_t SD_Cmd(uint8_t cmd, uint32_t arg, uint8_t crc, uint8_t *r7)
@@ -233,13 +268,9 @@ static uint8_t SD_Cmd(uint8_t cmd, uint32_t arg, uint8_t crc, uint8_t *r7)
   return r1;
 }
 
-static void SPI_Probe_SD(void)
+static uint8_t SD_Reset(void)
 {
-  uint8_t r7[4] = {0};
   uint8_t r1;
-
-  printf("[SPI1] microSD probe (PA5=SCK, PA6=MISO, PA7=MOSI, PA4=CS)\r\n");
-
   /* >= 74 clock pulses with CS high and MOSI high */
   HAL_GPIO_WritePin(SD_CS_GPIO_Port, SD_CS_Pin, GPIO_PIN_SET);
   for (uint8_t i = 0U; i < 10U; i++)
@@ -262,6 +293,25 @@ static void SPI_Probe_SD(void)
          sd_dbg[0], sd_dbg[1], sd_dbg[2], sd_dbg[3], sd_dbg[4],
          sd_dbg[5], sd_dbg[6], sd_dbg[7], sd_dbg[8], sd_dbg[9]);
   printf("[SPI1] CMD0 -> R1 = 0x%02X (expected 0x01 = idle)\r\n", r1);
+
+  return r1;
+}
+
+static void SPI_Probe_SD(void)
+{
+  uint8_t r7[4] = {0};
+  uint8_t r1;
+
+  printf("[SPI1] microSD probe (PA5=SCK, PA6=MISO, PA7=MOSI, PA4=CS)\r\n");
+
+  r1 = SD_Reset();
+  if (r1 != 0x01U)
+  {
+    printf("[SPI1] SPI peripheral gave no card answer -> trying software SPI on the same pins\r\n");
+    SD_BitBangInit();
+    r1 = SD_Reset();
+    printf("[SPI1] software SPI: CMD0 -> R1 = 0x%02X\r\n", r1);
+  }
   report("SD_CMD0", "SPI-mode reset", r1 == 0x01U);
 
   r1 = SD_Cmd(8U, 0x000001AAU, 0x87U, r7);          /* CMD8: SEND_IF_COND  */

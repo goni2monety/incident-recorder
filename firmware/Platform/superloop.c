@@ -57,12 +57,18 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *h)
   if (h == &huart1) { rx_overruns++; (void)HAL_UART_Receive_IT(&huart1, &rx_b, 1U); }
 }
 
-/* ---- «подія» через програмно виставлене переривання --------------------- */
-void EXTI3_IRQHandler(void)
+/* ---- «подія»: переривання SysTick (1 мс) фіксує момент і піднімає проб PB14 ---- */
+static volatile uint32_t evt_due;
+static volatile uint8_t evt_armed;
+void superloop_tick_hook(void)
 {
-  evt_t = perf_us();
-  PROBE_EVT_ON();
-  evt_pending = 1U;
+  if (evt_armed != 0U && (int32_t)(perf_us() - evt_due) >= 0)
+  {
+    evt_armed = 0U;
+    evt_t = perf_us();
+    PROBE_EVT_ON();
+    evt_pending = 1U;
+  }
 }
 
 /* ---- довга операція: запис блоку 512 байт на microSD (програмний SPI) ---- */
@@ -90,7 +96,7 @@ static void imu_task(void)
   (void)mpu6050_read_gyro(&bus, MPU6050_ADDR, &g);
   if (armed && (det_impact(last_mag, 3000U) || det_rotation(g.x, g.y, g.z, 300U)))
   {
-    next_long = perf_us();                     /* подія -> запис у журнал */
+    next_long = perf_us();                    /* подія -> запис у журнал */
   }
 }
 
@@ -126,7 +132,7 @@ static void bench_report(uint32_t total_us)
   for (i = 0U; i < PERF_BINS; i++) { printf(" %lu", (unsigned long)st_late.hist[i]); }
   printf("\r\n");
   bench = 0U; long_on = 0U;
-  if (auto_next != 0U && auto_next < 3U) { auto_next++; bench_start_run(auto_next, 20U); }
+  if (auto_next != 0U && auto_next < 3U) { auto_next++; bench_start_run(auto_next, 12U); }
   else { auto_next = 0U; }
 }
 
@@ -167,7 +173,6 @@ void superloop_init(void)
   { uint8_t cfg[2] = {0x1BU, 0x10U}; (void)bus.xfer(bus.ctx, MPU6050_ADDR, cfg, 2U, NULL, 0U); }   /* GYRO_CONFIG: ±1000 °/с */
   g.Pin = GPIO_PIN_14 | GPIO_PIN_15; g.Mode = GPIO_MODE_OUTPUT_PP; g.Speed = GPIO_SPEED_FREQ_HIGH;
   HAL_GPIO_Init(GPIOB, &g);
-  HAL_NVIC_SetPriority(EXTI3_IRQn, 0, 0); HAL_NVIC_EnableIRQ(EXTI3_IRQn);
   HAL_NVIC_SetPriority(USART1_IRQn, 1, 0); HAL_NVIC_EnableIRQ(USART1_IRQn);
   (void)HAL_UART_Receive_IT(&huart1, &rx_b, 1U);
   perf_stat_init(&st_loop, "loop");
@@ -178,8 +183,8 @@ void superloop_run(void)
   uint32_t imu_next = perf_us() + IMU_PERIOD_US, light_next = perf_us() + LIGHT_PERIOD_US;
   uint32_t baro_next = perf_us() + BARO_PERIOD_US, t, t0, d, now;
   superloop_init();
-  printf("AUTO: S1 10 с, S2 і S3 по 20 с; далі CLI: bench 1|2|3, arm, disarm\r\n");
-  bench_start_run(1U, 10U);
+  printf("AUTO: S1 6 с, S2 і S3 по 12 с; далі CLI: bench 1|2|3, arm, disarm\r\n");
+  bench_start_run(1U, 6U);
   for (;;)
   {
     uint32_t loop0 = perf_us();
@@ -220,7 +225,7 @@ void superloop_run(void)
     {
       rnd = rnd * 1103515245U + 12345U;
       next_evt = perf_us() + 100000U + ((rnd >> 16) % 300000U);
-      NVIC_SetPendingIRQ(EXTI3_IRQn);
+      evt_due = perf_us(); evt_armed = 1U;
     }
     t0 = perf_us(); cli_task(); d = perf_us() - t0;
     if (d > 20U) { perf_add(&st_cli, d); busy_us += d; }

@@ -12,6 +12,7 @@
 #include "stm32f1xx_it.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+extern void superloop_tick_hook(void);
 
 /* USER CODE END Includes */
 
@@ -178,7 +179,7 @@ void SysTick_Handler(void)
   /* USER CODE END SysTick_IRQn 0 */
   HAL_IncTick();
   /* USER CODE BEGIN SysTick_IRQn 1 */
-
+  superloop_tick_hook();
   /* USER CODE END SysTick_IRQn 1 */
 }
 

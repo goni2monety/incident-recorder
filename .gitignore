@@ -21,3 +21,4 @@ Thumbs.db
 
 # драйвери HAL/CMSIS: завантажуються командою make drivers
 firmware/Drivers/
+build/

@@ -1,0 +1,30 @@
+# Wokwi automation scenario for lab 1 (run with: make sim-test, needs WOKWI_CLI_TOKEN)
+name: Lab 1 - Blue Pill bring-up
+version: 1
+steps:
+  - wait-serial: 'hello from STM32 Blue Pill'
+  - wait-serial: 'SELFTEST,UART1,OK'
+  - wait-serial: 'SELFTEST,MPU6050,OK'
+  - wait-serial: 'SELFTEST,BMP180,OK'
+  - wait-serial: 'SELFTEST,SD_CMD0,OK'
+  - wait-serial: 'SELFTEST,ADC_LIGHT,OK'
+  - wait-serial: 'tick 1'
+  - wait-serial: 'tick 2'
+  - wait-serial: 'tick 3'
+  # press the ARM button for 200 ms
+  - set-control:
+      part-id: btn1
+      name: pressed
+      value: 1
+  - delay: 200ms
+  - set-control:
+      part-id: btn1
+      name: pressed
+      value: 0
+  - wait-serial: 'ARMED'
+  # change the illumination and make sure the firmware keeps running
+  - set-control:
+      part-id: ldr1
+      name: lux
+      value: 10000
+  - wait-serial: 'tick 6'

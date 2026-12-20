@@ -1,0 +1,66 @@
+# Incident Recorder — лабораторні з «Системного програмування»
+
+Лабораторні роботи з дисципліни «Системне програмування вбудованих систем» (КПІ ім. Ігоря Сікорського, ФІОТ, ІО-34).
+
+**Проєкт:** Incident Recorder (Cargo + Site) — «чорна скринька» для вантажів і складських приміщень, див. **[PRD](docs/PRD.md)**.
+
+**Платформа:** STM32F103C8T6 (Blue Pill) у симуляторі Wokwi — форма B за методичкою.
+
+## Лабораторна робота №1 — середовище розробки і bring-up
+
+Результат — основа для наступних робіт: збірка прошивки в Docker (`arm-none-eabi-gcc`), HAL-проєкт у структурі STM32CubeMX, схема Wokwi з датчиками, тестова прошивка (UART, сканер I²C, MPU-6050, BMP180, microSD по SPI, АЦП, кнопка).
+
+**[Звіт](docs/report.md)** · **[Компоненти й розводка](docs/hardware-components.md)** · **[Скриншоти](docs/screenshots/README.md)** · **[CubeMX](docs/cubemx-setup.md)**
+
+## Структура репозиторію
+
+| Шлях | Призначення |
+|---|---|
+| `docker/Dockerfile` | Образ `ubuntu:22.04` з `gcc-arm-none-eabi`, newlib і srecord |
+| `Makefile` | Кореневий Makefile: збірка в контейнері, запуск симуляції, UART-монітор |
+| `firmware/` | Проєкт для STM32F103C8 (`Core/`, `Drivers/`, `firmware/Makefile`, лінкер-скрипт, `startup_stm32f103xb.s`) |
+| `wokwi.toml`, `diagram.json` | Конфігурація і схема симулятора Wokwi |
+| `test/lab1.test.yaml` | Сценарій автоматизації Wokwi (CI) |
+| `docs/` | PRD, звіт, опис компонентів, скриншоти, VCD-захоплення |
+
+## Збірка і запуск
+
+Образ збирається один раз:
+
+```bash
+docker build -t stm32-build docker/
+```
+
+| Команда | Дія |
+|---|---|
+| `make build` | Збирає `firmware/build/firmware.{elf,hex,bin}` у контейнері |
+| `make local` | Те саме без Docker (потрібен `arm-none-eabi-gcc` у PATH) |
+| `make clean` | Очищає артефакти збірки |
+| `make size` | Розмір секцій (`arm-none-eabi-size`) |
+| `make flash` | Збирає і нагадує, як перезапустити симуляцію (у Wokwi «прошивання» — це перезапуск з новим ELF) |
+| `make monitor` | UART-монітор симульованої плати (`wokwi-cli --interactive`) |
+| `make sim-test` | Сценарій `test/lab1.test.yaml` (потрібен `WOKWI_CLI_TOKEN`) |
+
+Запуск у VS Code: встановити розширення **Wokwi for VS Code**, відкрити корінь репозиторію, `F1 → Wokwi: Start Simulator`. Serial Monitor показує вивід `printf`. Змінні `IMAGE` і `DOCKER_USER` можна перевизначити; на Windows запускайте `make` з WSL або Git Bash.
+
+## Конфігурація периферії
+
+| Периферія | Піни | Параметри |
+|---|---|---|
+| USART1 | PA9 (TX), PA10 (RX) | 115200, 8N1; `printf` через `_write()` |
+| I2C1 | PB6 (SCL), PB7 (SDA) | 100 кГц, 7-бітна адресація; MPU-6050 (0x68), BMP180 (0x77) |
+| SPI1 | PA5 (SCK), PA6 (MISO), PA7 (MOSI), PA4 (CS) | Master, 8 біт, режим 0, ≈ 281 кГц (microSD) |
+| ADC1 | PA0 (IN0) | одиночне перетворення, 55,5 циклу, фоторезистор |
+| GPIO | PB12 (кнопка), PB13 (LED), PC13 (LED плати) | кнопка з підтяжкою, активна низьким рівнем |
+
+Тактування: HSE 8 МГц → PLL ×9 → SYSCLK = HCLK = 72 МГц; PCLK1 = 36 МГц; PCLK2 = 72 МГц; тактування АЦП = PCLK2 / 6 = 12 МГц.
+
+## Автор
+
+Мартиненко Іван Романович, ІО-34.
+
+## Драйвери HAL/CMSIS
+
+Каталог `firmware/Drivers/` не зберігається в Git (≈7 МБ сторонніх файлів ST). Його завантажує `make drivers`
+(скрипт `scripts/fetch-drivers.sh`, зафіксовані коміти `stm32f1xx_hal_driver` v1.1.10, `cmsis_device_f1`, `cmsis_core`);
+цей крок виконується автоматично перед `make build` і `make local`. Потрібен лише `git`.

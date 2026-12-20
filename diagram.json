@@ -1,0 +1,286 @@
+{
+  "version": 1,
+  "author": "Martynenko I.R.",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-stm32-bluepill",
+      "id": "bluepill",
+      "top": -90,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-mpu6050",
+      "id": "imu1",
+      "top": -200,
+      "left": -210,
+      "attrs": {}
+    },
+    {
+      "type": "board-bmp180",
+      "id": "bmp1",
+      "top": -40,
+      "left": -250,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-microsd-card",
+      "id": "sd1",
+      "top": 120,
+      "left": -260,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-photoresistor-sensor",
+      "id": "ldr1",
+      "top": 140,
+      "left": 150,
+      "attrs": {
+        "lux": "500"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn1",
+      "top": 10,
+      "left": 170,
+      "attrs": {
+        "color": "green",
+        "label": "ARM",
+        "bounce": "0"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": -70,
+      "left": 170,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led1",
+      "top": -140,
+      "left": 170,
+      "attrs": {
+        "color": "red",
+        "label": "EVENT"
+      }
+    },
+    {
+      "type": "wokwi-logic-analyzer",
+      "id": "logic1",
+      "top": -250,
+      "left": 0,
+      "attrs": {
+        "channelNames": "SCL,SDA,SCK,MISO,MOSI,CS,UART_TX,BTN",
+        "bufferSize": "1000000"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "$serialMonitor:RX",
+      "bluepill:A9",
+      "",
+      []
+    ],
+    [
+      "$serialMonitor:TX",
+      "bluepill:A10",
+      "",
+      []
+    ],
+    [
+      "imu1:VCC",
+      "bluepill:3V3.1",
+      "red",
+      []
+    ],
+    [
+      "imu1:GND",
+      "bluepill:GND.1",
+      "black",
+      []
+    ],
+    [
+      "imu1:SCL",
+      "bluepill:B6",
+      "green",
+      []
+    ],
+    [
+      "imu1:SDA",
+      "bluepill:B7",
+      "blue",
+      []
+    ],
+    [
+      "bmp1:VCC",
+      "bluepill:3V3.1",
+      "red",
+      []
+    ],
+    [
+      "bmp1:GND",
+      "bluepill:GND.1",
+      "black",
+      []
+    ],
+    [
+      "bmp1:SCL",
+      "bluepill:B6",
+      "green",
+      []
+    ],
+    [
+      "bmp1:SDA",
+      "bluepill:B7",
+      "blue",
+      []
+    ],
+    [
+      "sd1:VCC",
+      "bluepill:3V3.1",
+      "red",
+      []
+    ],
+    [
+      "sd1:GND",
+      "bluepill:GND.1",
+      "black",
+      []
+    ],
+    [
+      "sd1:SCK",
+      "bluepill:A5",
+      "orange",
+      []
+    ],
+    [
+      "sd1:DO",
+      "bluepill:A6",
+      "purple",
+      []
+    ],
+    [
+      "sd1:DI",
+      "bluepill:A7",
+      "gold",
+      []
+    ],
+    [
+      "sd1:CS",
+      "bluepill:A4",
+      "white",
+      []
+    ],
+    [
+      "ldr1:VCC",
+      "bluepill:3V3.2",
+      "red",
+      []
+    ],
+    [
+      "ldr1:GND",
+      "bluepill:GND.2",
+      "black",
+      []
+    ],
+    [
+      "ldr1:AO",
+      "bluepill:A0",
+      "cyan",
+      []
+    ],
+    [
+      "btn1:1.r",
+      "bluepill:B12",
+      "green",
+      []
+    ],
+    [
+      "btn1:2.r",
+      "bluepill:GND.3",
+      "black",
+      []
+    ],
+    [
+      "bluepill:B13",
+      "r1:1",
+      "green",
+      []
+    ],
+    [
+      "r1:2",
+      "led1:A",
+      "green",
+      []
+    ],
+    [
+      "led1:C",
+      "bluepill:GND.3",
+      "black",
+      []
+    ],
+    [
+      "logic1:D0",
+      "bluepill:B6",
+      "green",
+      []
+    ],
+    [
+      "logic1:D1",
+      "bluepill:B7",
+      "blue",
+      []
+    ],
+    [
+      "logic1:D2",
+      "bluepill:A5",
+      "orange",
+      []
+    ],
+    [
+      "logic1:D3",
+      "bluepill:A6",
+      "purple",
+      []
+    ],
+    [
+      "logic1:D4",
+      "bluepill:A7",
+      "gold",
+      []
+    ],
+    [
+      "logic1:D5",
+      "bluepill:A4",
+      "white",
+      []
+    ],
+    [
+      "logic1:D6",
+      "bluepill:A9",
+      "gray",
+      []
+    ],
+    [
+      "logic1:D7",
+      "bluepill:B12",
+      "green",
+      []
+    ],
+    [
+      "logic1:GND",
+      "bluepill:GND.3",
+      "black",
+      []
+    ]
+  ],
+  "dependencies": {}
+}

@@ -303,36 +303,36 @@ static void ovf_task(void *a) { (void)a; for (;;) { overflow_fn(); vTaskDelay(1)
 
 static void os_scenarios(void)
 {
-  uint8_t k; uint32_t i0, l0, idle0, t0; void *blk[64]; uint32_t n, f0;
+  uint8_t k; uint32_t i0, l0, idle0, t0; static void *blk[64]; uint32_t n, f0;
   /* 1. інверсія пріоритетів: мʼютекс і двійковий семафор */
   for (k = 0U; k < 2U; k++)
   {
     if (k == 0U) { os_lock = xSemaphoreCreateMutex(); }
     else { os_lock = xSemaphoreCreateBinary(); (void)xSemaphoreGive(os_lock); }
     l_done = h_done = m_done = 0U; h_wait_us = 0U;
-    xTaskCreate(inv_low, "L", 128, NULL, 1, NULL);
+    xTaskCreate(inv_low, "L", 96, NULL, 1, NULL);
     vTaskDelay(pdMS_TO_TICKS(5));
-    xTaskCreate(inv_high, "H", 128, NULL, 5, NULL);
-    xTaskCreate(inv_mid, "M", 128, NULL, 4, NULL);
+    xTaskCreate(inv_high, "H", 96, NULL, 5, NULL);
+    xTaskCreate(inv_mid, "M", 96, NULL, 4, NULL);
     while (h_done == 0U || m_done == 0U || l_done == 0U) { vTaskDelay(pdMS_TO_TICKS(10)); }
-    vTaskDelay(pdMS_TO_TICKS(20));
+    vTaskDelay(pdMS_TO_TICKS(100));            /* idle звільняє памʼять видалених задач */
     vSemaphoreDelete(os_lock);
     printf("OS1 inversion lock=%s h_wait_us=%lu (L тримає 40 мс, M займає 150 мс)\r\n", (k == 0U) ? "mutex" : "binsem", (unsigned long)h_wait_us);
   }
   /* 3. голодування */
   i0 = imu_runs; l0 = light_runs; idle0 = ulTaskGetIdleRunTimeCounter(); t0 = perf_us();
-  xTaskCreate(hog, "hog", 128, NULL, 5, NULL);
+  xTaskCreate(hog, "hog", 96, NULL, 5, NULL);
   vTaskDelay(pdMS_TO_TICKS(20));
   while ((perf_us() - t0) < 300000U) { vTaskDelay(pdMS_TO_TICKS(10)); }
   printf("OS3 starvation hog_prio=5 window_us=%lu imu_runs=%lu (очікувано 12) light_runs=%lu (очікувано 3) idle_us=%lu\r\n",
          (unsigned long)(perf_us() - t0), (unsigned long)(imu_runs - i0), (unsigned long)(light_runs - l0),
          (unsigned long)(ulTaskGetIdleRunTimeCounter() - idle0));
-  vTaskDelay(pdMS_TO_TICKS(50));
+  vTaskDelay(pdMS_TO_TICKS(100));
   /* 4. вичерпання черги: ISR кладе подію кожні 2 мс, споживач обробляє 5 мс */
   {
     TaskHandle_t hc;
     os_q = xQueueCreate(4, sizeof(uint32_t)); q_sent = q_fail = q_used = 0U;
-    xTaskCreate(q_consumer, "qcons", 128, NULL, 2, &hc);
+    xTaskCreate(q_consumer, "qcons", 96, NULL, 2, &hc);
     q_gen = 1U; vTaskDelay(pdMS_TO_TICKS(500)); q_gen = 0U;
     vTaskDelay(pdMS_TO_TICKS(50));
     vTaskDelete(hc);
@@ -351,8 +351,8 @@ static void os_scenarios(void)
   while (n > 0U) { vPortFree(blk[--n]); }
   heap_test = 0U;
   /* вартість перемикання контексту: обмін сповіщеннями двох задач */
-  xTaskCreate(pong, "pong", 128, NULL, 3, &h_pong);
-  xTaskCreate(ping, "ping", 128, NULL, 3, &h_ping);
+  xTaskCreate(pong, "pong", 96, NULL, 3, &h_pong);
+  xTaskCreate(ping, "ping", 96, NULL, 3, &h_ping);
   while (h_ping != NULL) { vTaskDelay(pdMS_TO_TICKS(20)); }
   vTaskDelay(pdMS_TO_TICKS(20));
   printf("CTXSW roundtrips=%lu min_roundtrip_us=%lu avg_roundtrip_us=%lu (одне перемикання ≈ половина)\r\n",
@@ -425,7 +425,7 @@ void rtos_run(void)
   xTaskCreate(baro_task,  "baro",  256, NULL, 3, NULL);
   xTaskCreate(light_task, "light", 192, NULL, 3, NULL);
   xTaskCreate(cli_task,   "cli",   192, NULL, 3, &h_cli);
-  xTaskCreate(bench_task, "bench", 768, NULL, 2, NULL);
+  xTaskCreate(bench_task, "bench", 512, NULL, 2, NULL);
   xTaskCreate(long_task,  "longop", 256, NULL, 1, NULL);
   uwTickFreq = (HAL_TickFreqTypeDef)(1000U / configTICK_RATE_HZ);   /* HAL-мс при іншій частоті тіку */
   SysTick->CTRL &= ~SysTick_CTRL_TICKINT_Msk;     /* до старту ядра SysTick_Handler = порт ОС */

@@ -13,7 +13,7 @@ extern uint8_t SD_Xfer(uint8_t out);
 extern uint8_t SD_Cmd(uint8_t cmd, uint32_t arg, uint8_t crc, uint8_t *r7);
 extern int ADC_ReadLight(uint32_t *raw, uint32_t *mv);
 
-#define IMU_PERIOD_US   5000U
+#define IMU_PERIOD_US   25000U   /* 40 Гц: при 5 мс задача (≈16 мс) не вкладається, див. S1 у звіті */
 #define LIGHT_PERIOD_US 100000U
 #define BARO_PERIOD_US  1000000U
 #define PROBE_EVT_ON()  (GPIOB->BSRR = GPIO_PIN_14)

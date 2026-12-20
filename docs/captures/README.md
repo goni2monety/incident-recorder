@@ -16,3 +16,4 @@
 | `lab3-run.vcd.gz` | lab3, `c0c9460` | S1–S3 суперциклу: D6 = PB15 (запис блоку на microSD), D7 = PB14 (подія → реакція), шини I2C і SPI | `python3 tools/vcd_timing.py docs/captures/lab3-run.vcd.gz`, хронологія — `tools/plot_timeline.py` |
 
 Запис відтворюється кожним запуском симуляції (`vcdFile` у `wokwi.toml`), сценарії стартують автоматично після самоперевірки. Аналізатор Wokwi зберігає до 1 млн змін рівня, цього вистачає на ≈ 40–60 с роботи.
+| `lab4-run.vcd.gz` | lab4, `dcff60b` | S1–S3 на FreeRTOS: під час запису блоку (PB15 = 1) пакети I2C задачі imu переривають SPI-обмін; PB14 — затримка «ISR → задача event» | `python3 tools/vcd_timing.py docs/captures/lab4-run.vcd.gz` |

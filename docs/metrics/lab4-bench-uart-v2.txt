@@ -1,0 +1,69 @@
+Прошивка lab4. S1–S3: коміт dcff60b (знімки docs/lab_4/img/run-s1-s2.jpg); S3 і сценарії ОС: коміт 1a1341d (docs/lab_4/img/run-s3-os.jpg);
+частота тіку 200 Гц: той самий коміт, make local RTOS_TICK_HZ=200 (docs/lab_4/img/tick200.jpg). Wokwi, автозапуск після самоперевірки.
+
+== 1000 Гц ==
+BENCH S1 done: window_us=6014020 load_pct=67 imu_missed=0 long_runs=0 rx_overruns=0 evt_lost=0
+STAT name=imu n=240 min_us=15998 avg_us=16016 max_us=16026
+STAT name=baro n=6 min_us=7854 avg_us=7858 max_us=7860
+STAT name=light n=60 min_us=167 avg_us=167 max_us=168
+STAT name=imu_late n=240 min_us=9 avg_us=13 max_us=41
+HIST imu_lateness_us: 240 0 0 0 0 0 0 0
+TASK bench 87035 us, prio 2, free 270 | longop 20343, 1, 234 | IDLE 2030956, 0, 116 | imu 3965076, 4, 310
+TASK light 16187, 3, 164 | baro 46194, 3, 186 | event 0, 5, 104 | cli 0, 3, 168
+HEAP free=4192 min_ever_free=4192 total=13312
+TICKHOOK n=6339 max_us=9
+
+BENCH S2 done: window_us=12022947 load_pct=98 imu_missed=0 long_runs=1 rx_overruns=0 evt_lost=0
+STAT name=imu n=480 min_us=16016 avg_us=16038 max_us=16220
+STAT name=baro n=12 min_us=7822 avg_us=7835 max_us=7838
+STAT name=sdwrite n=1 min_us=8056054 avg_us=8056054 max_us=8056054
+STAT name=imu_late n=480 min_us=10 avg_us=15 max_us=170
+STAT name=evt_latency n=89 min_us=108 avg_us=109 max_us=110
+HIST imu_lateness_us: 475 5 0 0 0 0 0 0
+TASK bench 106654, 2, 175 | longop 3743073, 1, 214 | IDLE 335695, 0, 116 | imu 7855270, 4, 302
+TASK light 32375, 3, 164 | baro 92003, 3, 186 | cli 0, 3, 168 | event 9950, 5, 104
+HEAP free=4192 min_ever_free=4192 total=13312
+TICKHOOK n=12351 max_us=42
+
+BENCH S3 done: window_us=12018707 load_pct=100 imu_missed=0 long_runs=1 rx_overruns=0 evt_lost=0
+STAT name=imu n=480 min_us=16018 avg_us=16038 max_us=16205
+STAT name=baro n=12 min_us=7836 avg_us=7836 max_us=7838
+STAT name=sdwrite n=1 min_us=8428900 avg_us=8428900 max_us=8428900
+STAT name=imu_late n=480 min_us=10 avg_us=15 max_us=170
+STAT name=evt_latency n=88 min_us=108 avg_us=109 max_us=110
+HIST imu_lateness_us: 477 3 0 0 0 0 0 0
+TASK bench 110369, 2, 175 | longop 4072170, 1, 214 | IDLE 4782, 0, 116 | imu 7853564, 4, 302
+TASK light 32132, 3, 164 | baro 91905, 3, 182 | cli 0, 3, 168 | event 9832, 5, 104
+HEAP free=4192 min_ever_free=4192 total=13312
+TICKHOOK n=12370 max_us=42
+
+OS1 inversion lock=mutex h_wait_us=19624 (L тримає 40 мс, M займає 150 мс) heap_free=4192
+OS1 inversion lock=binsem h_wait_us=168076 heap_free=4192
+OS3 starvation hog_prio=5 window_us=875547 imu_runs=35 light_runs=9 idle_us=0
+OS4 queue len=4 period_ms=2 work_ms=5 window_ms=500 sent=44 failed=206 consumed=44 heap_free=4088
+OS5 heap free_before=4192 blocks_256=15 free_after=232 malloc_failed_hook=1
+OS5 xTaskCreate(stack 512 слів) при вичерпаній купі: errCOULD_NOT_ALLOCATE_REQUIRED_MEMORY
+TICKISR n=33807 avg_us=35 max_us=103 tick_hz=1000
+HEAP free=4192 min_ever_free=232 total=13312
+OS2 stack overflow: задача ovf зі стеком 64 слова, локальний масив 96 слів
+STACK OVERFLOW ovf
+
+== 200 Гц (S3 і сценарії ОС) ==
+BENCH S3 done: window_us=12020045 load_pct=100 imu_missed=0 long_runs=1 rx_overruns=0 evt_lost=0
+STAT name=imu n=480 min_us=16016 avg_us=16017 max_us=16020
+STAT name=baro n=12 min_us=26978 avg_us=26991 max_us=27126
+STAT name=sdwrite n=1 min_us=8228634 avg_us=8228634 max_us=8228634
+STAT name=imu_late n=480 min_us=10 avg_us=35 max_us=186
+STAT name=evt_latency n=87 min_us=109 avg_us=109 max_us=110
+HIST imu_lateness_us: 460 20 0 0 0 0 0 0
+TASK IDLE 4925 us | imu 7844510 | longop 4047310
+TICKHOOK n=2474 max_us=42
+OS1 mutex h_wait_us=21362; binsem h_wait_us=171047
+OS3 window_us=872642 imu_runs=35 light_runs=8 idle_us=0
+OS4 sent=40 failed=10 consumed=40
+TICKISR n=7175 avg_us=42 max_us=135 tick_hz=200
+
+Логічний аналізатор (docs/captures/lab4-run.vcd, прошивка dcff60b, розбір tools/vcd_timing.py):
+  PB14 (подія → реакція задачею event): n=177 min=93.0 avg=93.3 p99=94.2 max=94.2 мкс
+  PB15 (запис блоку): 8 055 928 і 8 428 763 мкс; CS microSD низький 8 050 802 і 8 407 166 мкс
+Пам'ять (1a1341d, --print-memory-usage): FLASH 42068 B (65 %), RAM 16960 B (83 %)

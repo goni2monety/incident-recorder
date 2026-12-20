@@ -1,3 +1,4 @@
+Попередній прогін (коміт 3067316), до додавання сценаріїв ОС. Актуальні результати — lab4-bench-uart-v2.txt.
 Прошивка lab4 (FreeRTOS V11.1.0, ARM_CM3), Wokwi, автозапуск S1/S2/S3 після самоперевірки.
 Скриншоти: docs/lab_4/img/bench-s1.jpg, docs/lab_4/img/bench-s2-s3.jpg
 

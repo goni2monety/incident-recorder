@@ -32,6 +32,9 @@ Core/Src/main.c \
 Core/Src/stm32f1xx_it.c \
 Core/Src/stm32f1xx_hal_msp.c \
 Platform/bus_i2c_hal.c \
+Platform/superloop.c \
+App/perfstat.c \
+App/detect.c \
 Devices/mpu6050.c \
 Devices/bmp180.c \
 App/incident.c \
@@ -56,7 +59,7 @@ Core/Src/sysmem.c \
 Core/Src/syscalls.c
 
 # власний код проєкту збирається з -Wextra (вендорський HAL — без)
-OWN_OBJS = $(addprefix $(BUILD_DIR)/,main.o bus_i2c_hal.o mpu6050.o bmp180.o incident.o)
+OWN_OBJS = $(addprefix $(BUILD_DIR)/,main.o bus_i2c_hal.o superloop.o perfstat.o detect.o mpu6050.o bmp180.o incident.o)
 
 # ASM sources
 ASM_SOURCES =  \
@@ -114,6 +117,8 @@ CFLAGS += $(MCU) $(C_DEFS) $(C_INCLUDES) $(OPT) -Wall -fdata-sections -ffunction
 
 ifeq ($(DEBUG), 1)
 CFLAGS += -g -gdwarf-2
+FW_GIT := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
+CFLAGS += -fstack-usage -DFW_GIT=\"$(FW_GIT)\"
 endif
 
 # Generate dependency information
@@ -127,7 +132,7 @@ LDSCRIPT = STM32F103C8Tx_FLASH.ld
 # libraries
 LIBS = -lc -lm -lnosys
 LIBDIR =
-LDFLAGS = $(MCU) -specs=nano.specs -T$(LDSCRIPT) $(LIBDIR) $(LIBS) -Wl,-Map=$(BUILD_DIR)/$(TARGET).map,--cref -Wl,--gc-sections
+LDFLAGS = $(MCU) -specs=nano.specs -T$(LDSCRIPT) $(LIBDIR) $(LIBS) -Wl,-Map=$(BUILD_DIR)/$(TARGET).map,--cref -Wl,--gc-sections -Wl,--print-memory-usage
 
 # default action: build all
 all: $(BUILD_DIR)/$(TARGET).elf $(BUILD_DIR)/$(TARGET).hex $(BUILD_DIR)/$(TARGET).bin

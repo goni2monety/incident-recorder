@@ -286,20 +286,6 @@ static void q_consumer(void *a)
   uint32_t v; (void)a;
   for (;;) { if (xQueueReceive(os_q, &v, portMAX_DELAY) == pdTRUE) { q_used++; busy_us(5000U); } }
 }
-static TaskHandle_t h_ping, h_pong;
-static volatile uint32_t cs_min = 0xFFFFFFFFU, cs_sum, cs_n;
-static void pong(void *a) { (void)a; for (;;) { (void)ulTaskNotifyTake(pdTRUE, portMAX_DELAY); xTaskNotifyGive(h_ping); } }
-static void ping(void *a)
-{
-  uint32_t i, t0, d; (void)a;
-  for (i = 0U; i < 1000U; i++)
-  {
-    t0 = perf_us(); xTaskNotifyGive(h_pong); (void)ulTaskNotifyTake(pdTRUE, portMAX_DELAY); d = perf_us() - t0;
-    if (d < cs_min) { cs_min = d; }
-    if (d < 200U) { cs_sum += d; cs_n++; }       /* без витіснень задачею imu */
-  }
-  h_ping = NULL; park();
-}
 static void overflow_fn(void) { volatile uint32_t buf[96]; uint32_t i; for (i = 0U; i < 96U; i++) { buf[i] = i; } (void)buf[95]; }
 static void ovf_task(void *a) { (void)a; for (;;) { overflow_fn(); vTaskDelay(1); } }
 
@@ -356,14 +342,6 @@ static void os_scenarios(void)
          (xTaskCreate(hog, "big", 512, NULL, 1, NULL) == pdPASS) ? "створено" : "errCOULD_NOT_ALLOCATE_REQUIRED_MEMORY");
   while (n > 0U) { vPortFree(blk[--n]); }
   heap_test = 0U;
-  /* вартість перемикання контексту: обмін сповіщеннями двох задач */
-  xTaskCreate(pong, "pong", 96, NULL, 3, &h_pong);
-  xTaskCreate(ping, "ping", 96, NULL, 3, &h_ping);
-  { TaskHandle_t hp = h_ping;
-  while (h_ping != NULL) { vTaskDelay(pdMS_TO_TICKS(20)); }
-  vTaskDelete(hp); vTaskDelete(h_pong); }
-  printf("CTXSW roundtrips=%lu min_roundtrip_us=%lu avg_roundtrip_us=%lu (одне перемикання ≈ половина)\r\n",
-         (unsigned long)cs_n, (unsigned long)cs_min, (unsigned long)(cs_n ? cs_sum / cs_n : 0U));
   printf("TICKISR n=%lu avg_us=%lu max_us=%lu tick_hz=%u\r\n", (unsigned long)tick_isr_n,
          (unsigned long)(tick_isr_n ? tick_isr_sum / tick_isr_n : 0U), (unsigned long)tick_isr_max, (unsigned)configTICK_RATE_HZ);
   printf("HEAP free=%u min_ever_free=%u total=%u\r\n", (unsigned)xPortGetFreeHeapSize(),

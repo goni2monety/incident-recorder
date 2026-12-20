@@ -45,6 +45,8 @@ static uint32_t snap[MAXT], snap_idle;
 static uint32_t tick_hook_max, tick_hook_n;
 
 
+static void dbgc(char c) { while ((USART1->SR & USART_SR_TXE) == 0U) { } USART1->DR = (uint8_t)c; }
+
 /* мʼютекс на транзакцію I²C: драйвери з ЛР2 не змінювались */
 static int locked_xfer(void *ctx, uint8_t a, const uint8_t *tx, uint16_t ntx, uint8_t *rx, uint16_t nrx)
 {
@@ -80,6 +82,7 @@ void vApplicationTickHook(void)
   uint32_t t0 = perf_us();
   BaseType_t w = pdFALSE;
   HAL_IncTick();
+  if (tick_hook_n % 500U == 0U) { dbgc('k'); }
   if (evt_gen != 0U && (int32_t)(t0 - evt_due) >= 0)
   {
     rnd = rnd * 1103515245U + 12345U;
@@ -96,8 +99,8 @@ void vApplicationTickHook(void)
   if (t0 > tick_hook_max && t0 < 1000U) { tick_hook_max = t0; }
 }
 void rtos_assert(const char *f, int l) { __asm volatile ("cpsid i"); printf("ASSERT %s:%d\r\n", f, l); for (;;) { } }
-void vApplicationStackOverflowHook(TaskHandle_t t, char *name) { (void)t; printf("FATAL stack overflow in %s\r\n", name); for (;;) { } }
-void vApplicationMallocFailedHook(void) { printf("FATAL malloc failed\r\n"); for (;;) { } }
+void vApplicationStackOverflowHook(TaskHandle_t t, char *name) { (void)t; dbgc('!'); while (*name != 0) { dbgc(*name++); } for (;;) { } }
+void vApplicationMallocFailedHook(void) { dbgc('?'); for (;;) { } }
 
 static void sd_write_block(void)
 {
@@ -129,7 +132,7 @@ static void imu_task(void *a)
       perf_add(&st_late, late);
       if (late > IMU_PERIOD_US) { imu_missed += late / IMU_PERIOD_US; due = now + IMU_PERIOD_US; }
     }
-    t0 = now;
+    t0 = now; { static uint32_t ic; if (++ic % 10U == 0U) { dbgc('i'); } }
     if (mpu6050_read_accel(&bus, MPU6050_ADDR, &ac) == BUS_OK) { last_mag = mpu6050_magnitude_mg(&ac); }
     (void)mpu6050_read_gyro(&bus, MPU6050_ADDR, &g);
     if (armed && (det_impact(last_mag, 3000U) || det_rotation(g.x, g.y, g.z, 300U))) { next_long = perf_us(); }
@@ -245,6 +248,7 @@ static void bench_task(void *a)
     uint32_t t;
     vTaskDelay(pdMS_TO_TICKS(10));
     t = perf_us();
+    { static uint32_t hb; if (hb % 10U == 0U) { dbgc('b'); } if (++hb % 100U == 0U) { printf("HB t=%lu tick=%lu imu=%lu\r\n", (unsigned long)t, (unsigned long)xTaskGetTickCount(), (unsigned long)st_imu.count); } }
     if (bench != 0U && (int32_t)(t - bench_end) >= 0) { bench_report(t - bench_start); }
   }
 }
@@ -287,11 +291,11 @@ void rtos_run(void)
   perf_stat_init(&st_evt, "evt_latency");
   configASSERT(bus_mutex != NULL);
   xTaskCreate(event_task, "event", 128, NULL, 5, &h_event);
-  xTaskCreate(imu_task,   "imu",   256, NULL, 4, NULL);
+  xTaskCreate(imu_task,   "imu",   384, NULL, 4, NULL);
   xTaskCreate(baro_task,  "baro",  256, NULL, 3, NULL);
   xTaskCreate(light_task, "light", 192, NULL, 3, NULL);
   xTaskCreate(cli_task,   "cli",   192, NULL, 3, &h_cli);
-  xTaskCreate(bench_task, "bench", 384, NULL, 2, NULL);
+  xTaskCreate(bench_task, "bench", 768, NULL, 2, NULL);
   xTaskCreate(long_task,  "longop", 256, NULL, 1, NULL);
   SysTick->CTRL &= ~SysTick_CTRL_TICKINT_Msk;     /* до старту ядра SysTick_Handler = порт ОС */
   vTaskStartScheduler();

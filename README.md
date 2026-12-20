@@ -55,6 +55,18 @@ docker build -t stm32-build docker/
 
 Тактування: HSE 8 МГц → PLL ×9 → SYSCLK = HCLK = 72 МГц; PCLK1 = 36 МГц; PCLK2 = 72 МГц; тактування АЦП = PCLK2 / 6 = 12 МГц.
 
+## Лабораторна робота №5 — QP/C
+
+Продукт перенесено на активні об'єкти QP/C 8.1.7 (порт поверх FreeRTOS): шість об'єктів (Capture, Bus, Sensor, Controller, Console, Logger) спілкуються лише подіями, спільні ресурси мають єдиного власника, мʼютексів і `vTaskDelay` у застосунку немає.
+
+**[Звіт](docs/lab5-report.md)** · **[Дизайн QP](docs/qp-design.md)** · **[Діаграми станів](docs/statecharts/README.md)** · **[Порівняння трьох підходів](docs/comparison.md)** · **[Метрики](docs/metrics/lab5-bench-uart.txt)** · **[Записи аналізатора](docs/captures/README.md)**
+
+### Ліцензія QP/C
+
+Каталог `firmware/Middlewares/qpc/` — QP/C 8.1.7 від Quantum Leaps, ліцензія **GPLv3** (текст — `firmware/Middlewares/qpc/LICENSE.txt`; для закритих продуктів існує комерційна ліцензія). Проєкт навчальний і відкритий, тож код фреймворку залишається в репозиторії під GPLv3; власний код проєкту (`firmware/App/`) поширюється на тих самих умовах, коли збирається разом із QP/C.
+
+Збірка: `make local` (1000 Гц), `make local RTOS_TICK_HZ=200`, аварійні збірки — `make local SCN_FATAL=1|2|3|4`.
+
 ## Автор
 
 Мартиненко Іван Романович, ІО-34.
@@ -73,3 +85,4 @@ docker build -t stm32-build docker/
 | 2 | Периферія, аналіз шин, архітектура, тести | [docs/lab2-report.md](docs/lab2-report.md) | [lab2-report.pdf](docs/lab2-report.pdf) | `lab2` |
 | 3 | Суперцикл і вимірювання | [docs/lab3-report.md](docs/lab3-report.md) | [lab3-report.pdf](docs/lab3-report.pdf) | `lab3` |
 | 4 | FreeRTOS і порівняння | [docs/lab4-report.md](docs/lab4-report.md) | [lab4-report.pdf](docs/lab4-report.pdf) | `lab4` |
+| 5 | QP/C (активні об'єкти) і порівняння трьох підходів | [docs/lab5-report.md](docs/lab5-report.md) | [lab5-report.pdf](docs/lab5-report.pdf) | `lab5` |

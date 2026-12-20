@@ -1,0 +1,315 @@
+Прошивка lab5 (QP/C 8.1.7 поверх FreeRTOS V11.1.0), коміт 82280d5 (хеш виводиться першим рядком після самоперевірки).
+Wokwi, автозапуск після самоперевірки: S1 6 с, S2 і S3 по 12 с, далі сценарії п. 9. Симуляція детермінована: повторний прогін дав ті самі числа.
+Прогін на 200 Гц і аварійні збірки зроблено з того самого дерева до фінального amend коміту, тому в їхніх рядках FW хеш 82280d5 проставлено після збирання (відрізнялась лише назва коміту, не код).
+У виводі терміналу Wokwi окремі кириличні символи спотворюються (на скриншотах «�»); тут наведено вихідний рядок.
+
+== 1000 Гц ==
+=======================================
+hello from STM32 Blue Pill (F103C8)
+Incident Recorder, lab 5: QP/C + FreeRTOS
+SYSCLK = 72000000 Hz, HCLK = 72000000 Hz, PCLK1 = 36000000 Hz, PCLK2 = 72000000 Hz
+SELFTEST,UART1,OK  (USART1 115200 8N1)
+[I2C1] scan 0x01..0x7F (PB6=SCL, PB7=SDA, 100 kHz)
+  -> ACK from 0x68
+  -> ACK from 0x77
+[I2C1] devices found: 2
+[I2C1] 0x68 reg 0x75: Mem_Read failed (error=0x200) -> split mode
+[MPU6050] WHO_AM_I check -> 0 (0 = OK, expected id 0x68)
+SELFTEST,MPU6050,OK  (WHO_AM_I)
+[MPU6050] accel raw: x=0 y=0 z=16384  |a| = 1000 mg
+SELFTEST,MPU6050_G,OK  (|a| within 1 g +-10 %)
+[BMP180] CHIP_ID check -> 0 (0 = OK, expected id 0x55)
+SELFTEST,BMP180,OK  (CHIP_ID)
+[BMP180] UT = 29028 -> T = 24.0 C
+[SPI1] microSD probe (PA5=SCK, PA6=MISO, PA7=MOSI, PA4=CS)
+[SPI1] MISO with CS high: 00 00 00 00
+[SPI1] CMD0 raw bytes while waiting for R1: 00 EE EE EE EE EE EE EE EE EE
+[SPI1] CMD0 -> R1 = 0x00 (expected 0x01 = idle)
+[SPI1] SPI peripheral gave no card answer -> trying software SPI on the same pins
+[SPI1] MISO with CS high: FF FF FF FF
+[SPI1] CMD0 raw bytes while waiting for R1: FF 01 EE EE EE EE EE EE EE EE
+[SPI1] CMD0 -> R1 = 0x01 (expected 0x01 = idle)
+[SPI1] software SPI: CMD0 -> R1 = 0x01
+SELFTEST,SD_CMD0,OK  (SPI-mode reset)
+[SPI1] CMD8 -> R1 = 0x01, R7 = 00 00 01 AA (expected 01 | 00 00 01 AA)
+SELFTEST,SD_CMD8,OK  (voltage check)
+[ADC1] IN0 (PA0) = 1001 (806 mV)
+SELFTEST,ADC_LIGHT,OK  (ADC1 single conversion)
+=======================================
+FW 82280d5 tick_hz=1000 qp=8.1.7
+AUTO: S1 6 с, S2 і S3 по 12 с; далі сценарії п. 9
+BENCH S1 start: 6 s
+BENCH S1 done: window_us=6018973 load_pct=71 imu_missed=0 long_runs=0 rx_overruns=0 evt_lost=0 evt_ignored=0
+STAT name=imu n=242 min_us=16463 avg_us=16483 max_us=17030
+STAT name=baro n=6 min_us=25001 avg_us=25001 max_us=25002
+STAT name=light n=61 min_us=171 avg_us=264 max_us=276
+STAT name=cli n=0 min_us=0 avg_us=0 max_us=0
+STAT name=sdwrite n=0 min_us=0 avg_us=0 max_us=0
+STAT name=imu_late n=246 min_us=511 avg_us=727 max_us=8662
+STAT name=evt_latency n=0 min_us=0 avg_us=0 max_us=0
+STAT name=bus_wait n=248 min_us=16399 avg_us=16419 max_us=16963
+HIST imu_lateness_us: 0 0 237 6 6 0 0 0
+TASK name=bench runtime_us=105740 prio=2 stack_free_words=232
+TASK name=IDLE runtime_us=1799431 prio=0 stack_free_words=106
+TASK name=capture runtime_us=0 prio=6 stack_free_words=92
+TASK name=hog runtime_us=0 prio=3 stack_free_words=156
+TASK name=console runtime_us=0 prio=2 stack_free_words=156
+TASK name=logger runtime_us=149 prio=1 stack_free_words=156
+TASK name=bus runtime_us=4087918 prio=5 stack_free_words=223
+TASK name=sensor runtime_us=194276 prio=4 stack_free_words=194
+TASK name=control runtime_us=54291 prio=3 stack_free_words=220
+QUEUE max_sampled: logger=0 console=0 control=1 sensor=3 bus=1 capture=0 hog=0
+POOL blocks=24 free=24 min_free=21 evt_size=20
+TICKHOOK n=6510 max_us=152
+TICKISR n=5378 avg_us=121 max_us=705 tick_hz=1000
+TICKISR deferred_in_crit=78 deferred_primask=1590
+DISARMED
+BENCH S2 start: 12 s
+ARMED
+BENCH S2 done: window_us=12026114 load_pct=98 imu_missed=2 long_runs=1 rx_overruns=0 evt_lost=0 evt_ignored=0
+STAT name=imu n=481 min_us=16460 avg_us=16492 max_us=17373
+STAT name=baro n=13 min_us=24939 avg_us=25001 max_us=25299
+STAT name=light n=121 min_us=170 avg_us=276 max_us=384
+STAT name=cli n=0 min_us=0 avg_us=0 max_us=0
+STAT name=sdwrite n=1 min_us=10176762 avg_us=10176762 max_us=10176762
+STAT name=imu_late n=486 min_us=519 avg_us=768 max_us=8677
+STAT name=evt_latency n=90 min_us=282 avg_us=1035 max_us=6878
+STAT name=alarm_react n=90 min_us=592 avg_us=7665 max_us=24725
+STAT name=bus_wait n=488 min_us=16397 avg_us=16428 max_us=17306
+HIST imu_lateness_us: 0 0 466 11 13 0 0 0
+TASK name=bench runtime_us=133861 prio=2 stack_free_words=232
+TASK name=logger runtime_us=3276434 prio=1 stack_free_words=130
+TASK name=IDLE runtime_us=311624 prio=0 stack_free_words=106
+TASK name=hog runtime_us=0 prio=3 stack_free_words=156
+TASK name=console runtime_us=0 prio=2 stack_free_words=156
+TASK name=capture runtime_us=32387 prio=6 stack_free_words=85
+TASK name=bus runtime_us=8041829 prio=5 stack_free_words=214
+TASK name=sensor runtime_us=410428 prio=4 stack_free_words=194
+TASK name=control runtime_us=121041 prio=3 stack_free_words=194
+QUEUE max_sampled: logger=1 console=0 control=2 sensor=3 bus=1 capture=1 hog=0
+POOL blocks=24 free=24 min_free=19 evt_size=20
+TICKHOOK n=12601 max_us=207
+TICKISR n=15221 avg_us=136 max_us=791 tick_hz=1000
+TICKISR deferred_in_crit=125 deferred_primask=4761
+DISARMED
+BENCH S3 start: 12 s
+ARMED
+BENCH S3 done: window_us=12020762 load_pct=98 imu_missed=0 long_runs=1 rx_overruns=0 evt_lost=0 evt_ignored=0
+STAT name=imu n=482 min_us=16460 avg_us=16492 max_us=17437
+STAT name=baro n=12 min_us=24940 avg_us=24950 max_us=25050
+STAT name=light n=121 min_us=170 avg_us=294 max_us=725
+STAT name=cli n=0 min_us=0 avg_us=0 max_us=0
+STAT name=sdwrite n=1 min_us=10347145 avg_us=10347145 max_us=10347145
+STAT name=imu_late n=486 min_us=519 avg_us=754 max_us=8673
+STAT name=evt_latency n=89 min_us=283 avg_us=1300 max_us=6879
+STAT name=alarm_react n=89 min_us=593 avg_us=5043 max_us=17610
+STAT name=bus_wait n=489 min_us=16397 avg_us=16429 max_us=17373
+HIST imu_lateness_us: 0 0 466 12 12 0 0 0
+TASK name=bench runtime_us=132793 prio=2 stack_free_words=232
+TASK name=logger runtime_us=3261291 prio=1 stack_free_words=130
+TASK name=IDLE runtime_us=294563 prio=0 stack_free_words=106
+TASK name=hog runtime_us=0 prio=3 stack_free_words=156
+TASK name=console runtime_us=0 prio=2 stack_free_words=156
+TASK name=capture runtime_us=31605 prio=6 stack_free_words=85
+TASK name=bus runtime_us=8053955 prio=5 stack_free_words=214
+TASK name=sensor runtime_us=411608 prio=4 stack_free_words=194
+TASK name=control runtime_us=124462 prio=3 stack_free_words=194
+QUEUE max_sampled: logger=1 console=0 control=2 sensor=3 bus=0 capture=1 hog=0
+POOL blocks=24 free=24 min_free=19 evt_size=20
+TICKHOOK n=12577 max_us=207
+TICKISR n=25007 avg_us=139 max_us=880 tick_hz=1000
+TICKISR deferred_in_crit=190 deferred_primask=7947
+DISARMED
+SCENARIOS start
+QP1a inversion lock=mutex h_wait_us=20854 (L тримає 40 мс, M займає 150 мс)
+QP1b inversion via Bus (Logger пише, Hog prio=2 безперервно): window_us=3001218 imu_missed=0 hog_steps=234
+STAT name=bus_wait n=120 min_us=16398 avg_us=16415 max_us=16961
+STAT name=imu n=120 min_us=16461 avg_us=16478 max_us=17028
+STAT name=imu_late n=120 min_us=513 avg_us=733 max_us=8662
+QP1b queue_max sensor=3 bus=0 logger=1
+QP2 starvation hog_prio=6 window_us=59621 imu_runs=0 (без голодування було б 2) light_runs=0 idle_us=0 hog_steps=11
+QP2 після зупинки Hog: imu_runs=5 (прострочені тіки наздогнано), queue_max sensor=4
+ARMED
+DISARMED
+QP3 controller_step_us=0
+STAT name=evt_latency n=22 min_us=282 avg_us=840 max_us=3584
+STAT name=alarm_react n=22 min_us=593 avg_us=5738 max_us=17879
+QP3 evt_lost=0 queue_max control=2 capture=1
+ARMED
+DISARMED
+QP3 controller_step_us=20000
+STAT name=evt_latency n=22 min_us=282 avg_us=1934 max_us=6845
+STAT name=alarm_react n=22 min_us=596 avg_us=12481 max_us=49349
+QP3 evt_lost=0 queue_max control=3 capture=1
+ARMED
+DISARMED
+QP6 timeout_case=chunked chunk=8 block_ms=0: incidents=1 aborts=1 late_done=1 accepted_as_new=0 wait_us=1950938
+STAT name=abort_stop n=1 min_us=104377 avg_us=104377 max_us=104377
+ARMED
+DISARMED
+QP6 timeout_case=single_step chunk=512 block_ms=0: incidents=1 aborts=1 late_done=1 accepted_as_new=0 wait_us=11467502
+STAT name=abort_stop n=0 min_us=0 avg_us=0 max_us=0
+ARMED
+DISARMED
+QP6 timeout_case=blocking_poll chunk=8 block_ms=20: incidents=1 aborts=1 late_done=1 accepted_as_new=0 wait_us=1972778
+STAT name=abort_stop n=1 min_us=152388 avg_us=152388 max_us=152388
+QP9 bus_block_ms=0 imu_missed=0
+STAT name=bus_wait n=80 min_us=16402 avg_us=16420 max_us=16967
+STAT name=imu_late n=80 min_us=0 avg_us=0 max_us=0
+QP9 bus_block_ms=5 imu_missed=2
+STAT name=bus_wait n=78 min_us=21205 avg_us=21478 max_us=31840
+STAT name=imu_late n=78 min_us=0 avg_us=0 max_us=0
+QP4 queue console len=8 margin=2 period_ms=2 work_ms=5 window_ms=500 sent=46 dropped=204 consumed=46 queue_max=6
+QP5 pool blocks=24 allocated_until_NULL=24 free_now=0 min_free=0
+QP5 after_release free=24
+QP7 sensor: faults=1 time_to_fault_us=56751 recovered=1 recover_us=14488 bus_faults=0 bus_reqs=39 bus_dones=39
+QP8 during: bus_faults=3 time_to_bus_fault_us=453371 err_replies=3 sensor_faults=1 reqs=21 dones=21
+QP8 after: sensor_recovered=1 recover_us=61489 reqs=45 dones=45 imu_runs=30
+SCENARIOS done
+ALL DONE
+
+== 200 Гц (make local RTOS_TICK_HZ=200; початок прогону — S1; перший рядок сценаріїв QP1a не знято) ==
+FW 82280d5 tick_hz=200 qp=8.1.7
+AUTO: S1 6 c, S2 і S3 по 12 c; далі сценарії п. 9
+BENCH S1 start: 6 s
+BENCH S1 done: window_us=6003331 load_pct=70 imu_missed=0 long_runs=0 rx_overruns=0 evt_lost=0 evt_ignored=0
+STAT name=imu n=243 min_us=12585 avg_us=16366 max_us=16471
+STAT name=baro n=6 min_us=24533 avg_us=24534 max_us=24536
+STAT name=light n=61 min_us=171 avg_us=171 max_us=171
+STAT name=cli n=0 min_us=0 avg_us=0 max_us=0
+STAT name=sdwrite n=0 min_us=0 avg_us=0 max_us=0
+STAT name=imu_late n=246 min_us=510 avg_us=952 max_us=12658
+STAT name=evt_latency n=0 min_us=0 avg_us=0 max_us=0
+STAT name=bus_wait n=248 min_us=12518 avg_us=16304 max_us=16408
+HIST imu_lateness_us: 0 0 237 0 12 0 0 0
+TASK name=bench runtime_us=101565 prio=2 stack_free_words=232
+TASK name=IDLE runtime_us=1821386 prio=0 stack_free_words=106
+TASK name=capture runtime_us=0 prio=6 stack_free_words=92
+TASK name=hog runtime_us=0 prio=3 stack_free_words=156
+TASK name=console runtime_us=0 prio=2 stack_free_words=156
+TASK name=logger runtime_us=148 prio=1 stack_free_words=156
+TASK name=bus runtime_us=4078381 prio=5 stack_free_words=229
+TASK name=sensor runtime_us=180944 prio=4 stack_free_words=194
+TASK name=control runtime_us=54561 prio=3 stack_free_words=220
+QUEUE max_sampled: logger=0 console=0 control=0 sensor=2 bus=0 capture=0 hog=0
+POOL blocks=24 free=24 min_free=21 evt_size=20
+TICKHOOK n=1297 max_us=152
+TICKISR n=1548 avg_us=101 max_us=264 tick_hz=200
+TICKISR deferred_in_crit=1 deferred_primask=266
+DISARMED
+BENCH S2 start: 12 s
+ARMED
+BENCH S2 done: window_us=12005356 load_pct=98 imu_missed=0 long_runs=1 rx_overruns=0 evt_lost=0 evt_ignored=0
+STAT name=imu n=481 min_us=8461 avg_us=16069 max_us=16474
+STAT name=baro n=13 min_us=24533 avg_us=24573 max_us=24989
+STAT name=light n=121 min_us=170 avg_us=170 max_us=171
+STAT name=cli n=0 min_us=0 avg_us=0 max_us=0
+STAT name=sdwrite n=1 min_us=9296914 avg_us=9296914 max_us=9296914
+STAT name=imu_late n=486 min_us=520 avg_us=1019 max_us=13124
+STAT name=evt_latency n=89 min_us=282 avg_us=1272 max_us=5386
+STAT name=alarm_react n=89 min_us=591 avg_us=6760 max_us=37149
+STAT name=bus_wait n=489 min_us=8398 avg_us=16004 max_us=16411
+HIST imu_lateness_us: 0 0 464 0 26 0 0 0
+TASK name=bench runtime_us=135034 prio=2 stack_free_words=232
+TASK name=logger runtime_us=3440054 prio=1 stack_free_words=130
+TASK name=IDLE runtime_us=306992 prio=0 stack_free_words=106
+TASK name=hog runtime_us=0 prio=3 stack_free_words=156
+TASK name=console runtime_us=0 prio=2 stack_free_words=156
+TASK name=capture runtime_us=29855 prio=6 stack_free_words=85
+TASK name=bus runtime_us=7883380 prio=5 stack_free_words=226
+TASK name=sensor runtime_us=355951 prio=4 stack_free_words=194
+TASK name=control runtime_us=123988 prio=3 stack_free_words=194
+QUEUE max_sampled: logger=1 console=0 control=1 sensor=2 bus=0 capture=1 hog=0
+POOL blocks=24 free=24 min_free=20 evt_size=20
+TICKHOOK n=2510 max_us=211
+TICKISR n=3606 avg_us=133 max_us=442 tick_hz=200
+TICKISR deferred_in_crit=2 deferred_primask=807
+DISARMED
+BENCH S3 start: 12 s
+ARMED
+BENCH S3 done: window_us=12019703 load_pct=98 imu_missed=0 long_runs=1 rx_overruns=0 evt_lost=0 evt_ignored=0
+STAT name=imu n=482 min_us=8462 avg_us=16003 max_us=16471
+STAT name=baro n=13 min_us=24534 avg_us=24537 max_us=24567
+STAT name=light n=121 min_us=171 avg_us=171 max_us=171
+STAT name=cli n=0 min_us=0 avg_us=0 max_us=0
+STAT name=sdwrite n=1 min_us=9372287 avg_us=9372287 max_us=9372287
+STAT name=imu_late n=487 min_us=519 avg_us=1020 max_us=12669
+STAT name=evt_latency n=88 min_us=282 avg_us=1286 max_us=5461
+STAT name=alarm_react n=88 min_us=594 avg_us=6164 max_us=14618
+STAT name=bus_wait n=490 min_us=8399 avg_us=15939 max_us=16408
+HIST imu_lateness_us: 0 0 465 0 26 0 0 0
+SCENARIOS start
+STAT name=imu n=120 min_us=12584 avg_us=16365 max_us=16467
+STAT name=imu_late n=120 min_us=513 avg_us=944 max_us=12658
+QP1b queue_max sensor=2 bus=0 logger=1
+QP2 starvation hog_prio=6 window_us=59708 imu_runs=0 (без голодування було б 2) light_runs=0 idle_us=0 hog_steps=11
+QP2 після зупинки Hog: imu_runs=6 (прострочені тіки наздогнано), queue_max sensor=3
+ARMED
+DISARMED
+QP3 controller_step_us=0
+STAT name=evt_latency n=21 min_us=282 avg_us=1035 max_us=5386
+STAT name=alarm_react n=21 min_us=593 avg_us=7488 max_us=12173
+QP3 evt_lost=0 queue_max control=1 capture=1
+ARMED
+DISARMED
+QP3 controller_step_us=20000
+STAT name=evt_latency n=22 min_us=282 avg_us=1924 max_us=5386
+STAT name=alarm_react n=22 min_us=596 avg_us=9159 max_us=25335
+QP3 evt_lost=0 queue_max control=2 capture=1
+ARMED
+DISARMED
+QP6 timeout_case=chunked chunk=8 block_ms=0: incidents=1 aborts=1 late_done=1 accepted_as_new=0 wait_us=2001323
+STAT name=abort_stop n=1 min_us=156966 avg_us=156966 max_us=156966
+ARMED
+DISARMED
+QP6 timeout_case=single_step chunk=512 block_ms=0: incidents=1 aborts=1 late_done=1 accepted_as_new=0 wait_us=10498028
+STAT name=abort_stop n=0 min_us=0 avg_us=0 max_us=0
+ARMED
+DISARMED
+QP6 timeout_case=blocking_poll chunk=8 block_ms=20: incidents=1 aborts=1 late_done=1 accepted_as_new=0 wait_us=1907541
+STAT name=abort_stop n=1 min_us=80261 avg_us=80261 max_us=80261
+QP9 bus_block_ms=0 imu_missed=0
+STAT name=bus_wait n=80 min_us=12520 avg_us=16304 max_us=16402
+STAT name=imu_late n=80 min_us=0 avg_us=0 max_us=0
+QP9 bus_block_ms=5 imu_missed=2
+STAT name=bus_wait n=78 min_us=21048 avg_us=21424 max_us=35684
+STAT name=imu_late n=78 min_us=0 avg_us=0 max_us=0
+QP4 queue console len=8 margin=2 period_ms=2 work_ms=5 window_ms=500 sent=44 dropped=6 consumed=44 queue_max=6
+QP5 pool blocks=24 allocated_until_NULL=24 free_now=0 min_free=0
+QP5 after_release free=24
+QP7 sensor: faults=1 time_to_fault_us=58628 recovered=1 recover_us=18490 bus_faults=0 bus_reqs=40 bus_dones=40
+QP8 during: bus_faults=3 time_to_bus_fault_us=455371 err_replies=3 sensor_faults=1 reqs=21 dones=21
+QP8 after: sensor_recovered=1 recover_us=63489 reqs=45 dones=45 imu_runs=30
+SCENARIOS done
+ALL DONE
+
+== Аварійна збірка 1: stack overflow (SCN_FATAL=1) ==
+FW 82280d5 tick_hz=1000 qp=8.1.7
+AUTO: S1 6 c, S2 і S3 по 12 c; далі сценарії п. 9
+FATAL1 stack overflow: Hog зі стеком 192 слова, локальний масив 256 слів
+
+STACK OVERFLOW hog
+
+== Аварійна збірка 2: черга без запасу з ISR (SCN_FATAL=2) ==
+FW 82280d5 tick_hz=1000 qp=8.1.7
+AUTO: S1 6 c, S2 і S3 по 12 c; далі сценарії п. 9
+FATAL2 queue: QACTIVE_POST_FROM_ISR без запасу, Console len=8, споживач 5 мс
+ALL DONE
+
+Q_onError module=qf_port id=630 task=bus ra=08004fe5
+
+== Аварійна збірка 3: пул без запасу (SCN_FATAL=3) ==
+FW 82280d5 tick_hz=1000 qp=8.1.7
+AUTO: S1 6 c, S2 і S3 по 12 c; далі сценарії п. 9
+FATAL3 pool: пул вичерпано, Sensor викликає Q_NEW
+ALL DONE
+
+Q_onError module=qf_dyn id=630 task=sensor ra=0800474d
+
+== Аварійна збірка 4: довгий крок RTC (SCN_FATAL=4) ==
+FW 82280d5 tick_hz=1000 qp=8.1.7
+AUTO: S1 6 c, S2 і S3 по 12 c; далі сценарії п. 9
+FATAL4 довгий RTC-крок Controller 30 мс > період IMU 25 мс: черга Controller (8) переповниться
+ARMED
+
+Q_onError module=qf_port id=130 task=sensor ra=08004c05

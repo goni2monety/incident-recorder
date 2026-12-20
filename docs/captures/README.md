@@ -17,3 +17,4 @@
 
 Запис відтворюється кожним запуском симуляції (`vcdFile` у `wokwi.toml`), сценарії стартують автоматично після самоперевірки. Аналізатор Wokwi зберігає до 1 млн змін рівня, цього вистачає на ≈ 40–60 с роботи.
 | `lab4-run.vcd.gz` | lab4, `dcff60b` | S1–S3 на FreeRTOS: під час запису блоку (PB15 = 1) пакети I2C задачі imu переривають SPI-обмін; PB14 — затримка «ISR → задача event» | `python3 tools/vcd_timing.py docs/captures/lab4-run.vcd.gz` |
+| `lab5-run.vcd.gz` | lab5, `82280d5` | S1–S3 і початок сценаріїв на QP/C (42,7 с): канали SCL, SDA, SCK, MISO, MOSI, CS, UART_TX, BTN; під час запису блоку (CS = 0) пакети I²C задач Sensor/Bus ідуть кожні 25 мс (413 із 413), між ними — кроки SPI Logger | `python3 tools/vcd_lab5.py docs/captures/lab5-run.vcd.gz`, графік — `tools/plot_lab5.py`, діаграма — `tools/plot_sequence_s3.py` |
